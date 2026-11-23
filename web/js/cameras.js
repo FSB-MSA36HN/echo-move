@@ -1,12 +1,12 @@
-// Server-side cameras panel (RTSP / USB / video file). Selecting one drives the 3D worker.
+
 (function () {
   "use strict";
   const $ = id => document.getElementById(id);
   const esc = s => window.EchoAlerts ? EchoAlerts.esc(s) : String(s);
   const STATE = {
-    online: ['Đang chạy', '#10b981'], connecting: ['Đang kết nối', '#f59e0b'],
-    reconnecting: ['Mất tín hiệu — thử lại', '#ef4444'], stalled: ['Khựng hình', '#f59e0b'],
-    stopped: ['Đã dừng', '#64748b'], idle: ['Chờ', '#64748b'],
+    online: ['Running', '#10b981'], connecting: ['Connecting', '#f59e0b'],
+    reconnecting: ['Signal lost — retrying', '#ef4444'], stalled: ['Stalled', '#f59e0b'],
+    stopped: ['Stopped', '#64748b'], idle: ['Idle', '#64748b'],
   };
   const C = {active: false, selected: null, ws: null, timer: null, list: []};
 
@@ -14,26 +14,26 @@
 
   function offline() {
     box().innerHTML = `<div class="hint feature-guide">
-      <b>Cameras — giám sát stream phía server</b>
+      <b>Cameras — server-side stream monitor</b>
       <ul>
-        <li>Hiện lưới MJPEG từng camera do backend quản lý (RTSP / USB / file video).</li>
-        <li>Bấm một camera để đẩy tư thế sang <b>Worker 3D</b>.</li>
-        <li>Nút <b>⚙</b> mở cấu hình vùng nguy hiểm và luật cảnh báo.</li>
-        <li>Cần backend online. Khi mất kết nối, bấm thử lại bên dưới.</li>
+        <li>Shows an MJPEG grid of backend-managed cameras (RTSP / USB / file).</li>
+        <li>Click a camera to drive the <b>3D worker</b>.</li>
+        <li>The <b>⚙</b> button opens hazard zones and alert-rule config.</li>
+        <li>Backend must be online. If disconnected, click retry below.</li>
       </ul>
-      <div class="guide-actions"><button class="b" id="camRetry">↻ Thử kết nối lại</button></div>
+      <div class="guide-actions"><button class="b" id="camRetry">↻ Retry connection</button></div>
     </div>`;
     $('camRetry').onclick = () => EchoBackend.connect().then(render);
   }
 
   function empty() {
     box().innerHTML = `<div class="hint feature-guide">
-      <b>Chưa có camera trên server</b>
+      <b>No cameras on the server</b>
       <ul>
-        <li>Panel này liệt kê camera đã cấu hình trên backend để theo dõi song song Live feed.</li>
-        <li>Đặt biến môi trường <code>ECHO_CAMERAS</code> rồi khởi động lại backend.</li>
-        <li>Ví dụ: <code>ECHO_CAMERAS="kho=rtsp://user:pass@192.168.1.10:554/stream1,cong=0"</code></li>
-        <li>Nguồn: URL RTSP/HTTP, chỉ số webcam USB (0, 1…), hoặc đường dẫn file video.</li>
+        <li>This panel lists cameras configured on the backend, alongside the live feed.</li>
+        <li>Set <code>ECHO_CAMERAS</code> then restart the backend.</li>
+        <li>Example: <code>ECHO_CAMERAS="kho=rtsp://user:pass@192.168.1.10:554/stream1,cong=0"</code></li>
+        <li>Source: RTSP/HTTP URL, USB webcam index (0, 1…), or a video file path.</li>
       </ul>
     </div>`;
   }
@@ -45,7 +45,7 @@
       <div class="camimg"><img alt="${esc(cam.id)}" data-src="${esc(EchoBackend.url('/api/cameras/' + encodeURIComponent(cam.id) + '/stream'))}">
         <svg class="zdraw" viewBox="0 0 1 1" preserveAspectRatio="none"></svg></div>
       <div class="camh"><b>${esc(cam.id)}</b><span style="color:${col}">● ${txt}</span>
-        <button class="b sm" data-cfg="${esc(cam.id)}" title="Vùng nguy hiểm & luật cảnh báo">⚙</button></div>
+        <button class="b sm" data-cfg="${esc(cam.id)}" title="Hazard zones & alert rules">⚙</button></div>
       <div class="camm" data-meta>${meta(cam)}</div>
     </div>`;
   }
@@ -53,14 +53,14 @@
   function meta(cam) {
     const q = cam.quality != null ? ` · IQA ${Math.round(cam.quality)}` : '';
     const err = cam.error ? ` · <span style="color:#ef4444">${esc(cam.error)}</span>` : '';
-    const z = (cam.zones || []).length ? ` · ${cam.zones.length} vùng cấm` : '';
-    const off = (cam.disabled_rules || []).length ? ` · tắt ${cam.disabled_rules.map(esc).join(', ')}` : '';
-    return `${esc(cam.source)}<br>${cam.fps} FPS · ${cam.persons} người${q}${z}${off} · kết nối lại ${cam.reconnects}${err}`;
+    const z = (cam.zones || []).length ? ` · ${cam.zones.length} zones` : '';
+    const off = (cam.disabled_rules || []).length ? ` · disabled ${cam.disabled_rules.map(esc).join(', ')}` : '';
+    return `${esc(cam.source)}<br>${cam.fps} FPS · ${cam.persons} people${q}${z}${off} · reconnects ${cam.reconnects}${err}`;
   }
 
-  // ---------------------------------------------------------------- zone / rule editor
-  const RULE_NAMES = {FALL: 'Ngã', STANDING: 'Đứng', SQUAT: 'Ngồi xổm', STOOP: 'Cúi khom',
-    PARTIAL: 'Một phần của người'};
+  
+  const RULE_NAMES = {FALL: 'Fall', STANDING: 'Standing', SQUAT: 'Squat', STOOP: 'Stoop',
+    PARTIAL: 'PARTIAL'};
   const ED = {id: null, zones: [], disabled: [], rules: [], drawing: null};
 
   async function openEditor(id) {
@@ -81,19 +81,19 @@
     let p = $('camCfg');
     if (!p) { p = document.createElement('div'); p.id = 'camCfg'; p.className = 'card camcfg'; box().appendChild(p); }
     const zones = ED.zones.map((z, i) => `<div class="zrow"><input data-zn="${i}" value="${esc(z.name)}" maxlength="40">
-        <label>chờ <input data-zd="${i}" type="number" min="0" step="0.5" value="${z.dwell_s}"> s</label>
-        <span class="evm">${z.points.length} điểm</span><button class="b sm" data-zx="${i}">✕</button></div>`).join('')
-      || '<div class="evm">Chưa có vùng nào.</div>';
+        <label>dwell <input data-zd="${i}" type="number" min="0" step="0.5" value="${z.dwell_s}"> s</label>
+        <span class="evm">${z.points.length} points</span><button class="b sm" data-zx="${i}">✕</button></div>`).join('')
+      || '<div class="evm">No zones yet.</div>';
     const rules = ED.rules.map(r => `<label class="rule"><input type="checkbox" data-rule="${r}" ${ED.disabled.includes(r) ? '' : 'checked'}> ${esc(RULE_NAMES[r] || r)}</label>`).join('');
     const drawing = ED.drawing
-      ? `<div class="hint">Bấm lên hình camera <b>${esc(ED.id)}</b> để thêm điểm (${ED.drawing.length} điểm).
-           <button class="b sm" id="zDone" ${ED.drawing.length < 3 ? 'disabled' : ''}>✓ Xong vùng</button>
-           <button class="b sm" id="zCancel">Hủy</button></div>`
-      : '<button class="b sm" id="zNew">✏️ Vẽ vùng mới</button>';
-    p.innerHTML = `<h4>⚙ Camera ${esc(ED.id)} — vùng nguy hiểm & luật cảnh báo</h4>
+      ? `<div class="hint">Click the camera image <b>${esc(ED.id)}</b> to add points (${ED.drawing.length} points).
+           <button class="b sm" id="zDone" ${ED.drawing.length < 3 ? 'disabled' : ''}>✓ Finish zone</button>
+           <button class="b sm" id="zCancel">Cancel</button></div>`
+      : '<button class="b sm" id="zNew">✏️ Draw new zone</button>';
+    p.innerHTML = `<h4>⚙ Camera ${esc(ED.id)} — hazard zones & alert rules</h4>
       ${zones}${drawing}
       <div class="rules">${rules}</div>
-      <div><button class="b" id="cfgSave">💾 Lưu</button> <button class="b" id="cfgClose">Đóng</button>
+      <div><button class="b" id="cfgSave">💾 Save</button> <button class="b" id="cfgClose">Close</button>
         <span class="evm" id="cfgMsg"></span></div>`;
     p.querySelectorAll('[data-zn]').forEach(el => { el.oninput = () => { ED.zones[el.dataset.zn].name = el.value; }; });
     p.querySelectorAll('[data-zd]').forEach(el => { el.oninput = () => { ED.zones[el.dataset.zd].dwell_s = +el.value || 0; }; });
@@ -107,7 +107,7 @@
     if ($('zNew')) $('zNew').onclick = () => { ED.drawing = []; paintEditor(); };
     if ($('zCancel')) $('zCancel').onclick = () => { ED.drawing = null; paintEditor(); };
     if ($('zDone')) $('zDone').onclick = () => {
-      ED.zones.push({name: 'Vùng ' + (ED.zones.length + 1), points: ED.drawing, dwell_s: 1});
+      ED.zones.push({name: 'Zone ' + (ED.zones.length + 1), points: ED.drawing, dwell_s: 1});
       ED.drawing = null; paintEditor();
     };
     $('cfgClose').onclick = closeEditor;
@@ -136,10 +136,10 @@
         method: 'PUT', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({zones: ED.zones, disabled_rules: ED.disabled}),
       });
-      msg.textContent = '✓ Đã lưu — áp dụng ngay';
+      msg.textContent = '✓ Saved — applied now';
       msg.style.color = '#10b981';
       refresh();
-    } catch (e) { msg.textContent = 'Lỗi: ' + e.message; msg.style.color = '#ef4444'; }
+    } catch (e) { msg.textContent = 'Error: ' + e.message; msg.style.color = '#ef4444'; }
   }
 
   function addPoint(el, ev) {
@@ -159,7 +159,7 @@
     if (ids !== C.list.map(c => c.id).join('|') || !box().querySelector('.camgrid, .hint')) {
       C.list = cams;
       if (!cams.length) { empty(); return; }
-      box().innerHTML = `<div class="camtip">Chọn camera để drive Worker 3D · ⚙ vùng cấm / luật</div>
+      box().innerHTML = `<div class="camtip">Choose a camera to drive the 3D worker · ⚙ zones / rules</div>
         <div class="camgrid">${cams.map(card).join('')}</div>`;
       box().querySelectorAll('.cam').forEach(el => {
         el.onclick = ev => {
@@ -235,6 +235,6 @@
     else streams(true);
   });
   if (window.EchoBackend) EchoBackend.on('status', () => { if (C.active) render(); });
-  // Dashboard markup is already present (no tabs).
+  
   if (document.getElementById('camBox')) activate();
 })();

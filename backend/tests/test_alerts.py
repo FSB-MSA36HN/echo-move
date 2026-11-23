@@ -73,7 +73,7 @@ def test_rapid_hip_drop_halves_fall_confirmation():
     alerts, _ = run(eng, frames)
     falls = [a for a in alerts if a.type == "FALL"]
     assert [a.type for a in falls] == ["FALL"]
-    assert falls[0].detail == "Ngã đột ngột" and falls[0].data["rapid_drop"] is True
+    assert falls[0].detail == "Sudden fall" and falls[0].data["rapid_drop"] is True
 
 
 def test_stoop_squat_partial_standing_alerts():
@@ -98,8 +98,8 @@ def test_log_only_events_skip_image_and_auto_ack(tmp_path):
 
     store = EventStore(tmp_path)
     hub = AlertHub(store=store, notifier=None)
-    standing = hub.publish(Alert("STANDING", "INFO", "kho", "Đứng", "", 1, 1000.0), b"\xff\xd8x")
-    fall = hub.publish(Alert("FALL", "CRITICAL", "kho", "Ngã", "", 1, 2000.0), b"\xff\xd8x")
+    standing = hub.publish(Alert("STANDING", "INFO", "kho", "Standing", "", 1, 1000.0), b"\xff\xd8x")
+    fall = hub.publish(Alert("FALL", "CRITICAL", "kho", "Fall", "", 1, 2000.0), b"\xff\xd8x")
     assert standing["has_image"] is False and standing["acknowledged"] is True
     assert fall["has_image"] is True and fall["acknowledged"] is False
     assert store.image_path(standing["id"]) is None
@@ -120,9 +120,9 @@ def test_tracks_are_independent():
 
 def test_store_roundtrip(tmp_path):
     store = EventStore(tmp_path)
-    a = store.add(Alert("FALL", "CRITICAL", "kho", "Ngã", "detail", 3, 1000.0,
+    a = store.add(Alert("FALL", "CRITICAL", "kho", "Fall", "detail", 3, 1000.0,
                         {"spine_deg": 81}), b"\xff\xd8jpeg")
-    store.add(Alert("STOOP", "WARNING", "cong", "Cúi", "", 4, 2000.0))
+    store.add(Alert("STOOP", "WARNING", "cong", "Stoop", "", 4, 2000.0))
     assert a["id"] == 1 and a["has_image"] and a["data"] == {"spine_deg": 81}
     items, total = store.list()
     assert total == 2 and items[0]["type"] == "STOOP"
@@ -166,7 +166,7 @@ def test_notifier_telegram_photo_and_webhook():
     opener = FakeOpener()
     n = Notifier(Settings(telegram_token="T", telegram_chat_id="42",
                           webhook_url="http://hook.local/x"), opener=opener)
-    event = {"id": 1, "type": "FALL", "level": "CRITICAL", "message": "Ngã",
+    event = {"id": 1, "type": "FALL", "level": "CRITICAL", "message": "Fall",
              "source": "kho", "track_id": 2, "detail": "d", "ts": 1000.0}
     n.deliver(event, b"\xff\xd8jpeg")
     urls = [r.full_url for r in opener.requests]
@@ -174,7 +174,7 @@ def test_notifier_telegram_photo_and_webhook():
     assert b'name="chat_id"\r\n\r\n42' in opener.requests[0].data
     assert b"\xff\xd8jpeg" in opener.requests[0].data
     hook = json.loads(opener.requests[1].data)
-    assert hook["event"]["id"] == 1 and "người #2" in hook["text"]
+    assert hook["event"]["id"] == 1 and "person #2" in hook["text"]
     assert n.sent == 2 and n.failed == 0
 
 
@@ -194,13 +194,13 @@ def test_notifier_video_and_escalation_chat():
     n = Notifier(Settings(telegram_token="T", telegram_chat_id="42", escalate_chat_id="99",
                           webhook_url=""), opener=opener)
     assert n.channels() == ["telegram"]
-    event = {"id": 7, "type": "FALL", "level": "CRITICAL", "message": "Ngã", "source": "kho",
+    event = {"id": 7, "type": "FALL", "level": "CRITICAL", "message": "Fall", "source": "kho",
              "ts": 0, "escalation": True}
     n.deliver(event, None)
     assert len(opener.requests) == 1
     tg = opener.requests[0]
-    assert json.loads(tg.data)["chat_id"] == "99" and "LEO THANG" in json.loads(tg.data)["text"]
-    n._telegram_video({"id": 7, "message": "Ngã", "source": "kho"}, b"mp4data")
+    assert json.loads(tg.data)["chat_id"] == "99" and "ESCALATION" in json.loads(tg.data)["text"]
+    n._telegram_video({"id": 7, "message": "Fall", "source": "kho"}, b"mp4data")
     vid = opener.requests[-1]
     assert vid.full_url.endswith("/sendVideo") and b"video/mp4" in vid.data
     assert b'name="chat_id"\r\n\r\n42' in vid.data
@@ -223,7 +223,7 @@ def test_store_migrates_clips_false_alarm_and_purge(tmp_path):
     db.close()
     store = EventStore(tmp_path)
     assert store.get(1)["has_clip"] is False and store.get(1)["false_alarm"] is False
-    new = store.add(Alert("FALL", "CRITICAL", "kho", "Ngã", "", 1, 5000.0), b"\xff\xd8x")
+    new = store.add(Alert("FALL", "CRITICAL", "kho", "Fall", "", 1, 5000.0), b"\xff\xd8x")
     import cv2
     import numpy as np
 
@@ -251,9 +251,9 @@ def test_maintenance_escalates_and_purges(tmp_path):
             self.sent.append(event)
 
     store = EventStore(tmp_path)
-    old = store.add(Alert("FALL", "CRITICAL", "kho", "Ngã", "", 1, 1000.0))
-    store.add(Alert("STOOP", "WARNING", "kho", "Cúi", "", 1, 1000.0))
-    fresh = store.add(Alert("FALL", "CRITICAL", "kho", "Ngã", "", 2, 1250.0))
+    old = store.add(Alert("FALL", "CRITICAL", "kho", "Fall", "", 1, 1000.0))
+    store.add(Alert("STOOP", "WARNING", "kho", "Stoop", "", 1, 1000.0))
+    fresh = store.add(Alert("FALL", "CRITICAL", "kho", "Fall", "", 2, 1250.0))
     notifier = Recorder()
     off = Maintenance(Settings(escalate_min=0, retention_days=0), store, notifier)
     assert off.run_once(2000.0) == {"purged": 0, "escalated": 0}
@@ -270,5 +270,5 @@ def test_maintenance_escalates_and_purges(tmp_path):
 
 
 def test_format_message_mentions_camera_and_level():
-    msg = format_message({"level": "CRITICAL", "message": "Ngã", "source": "kho", "ts": 0})
+    msg = format_message({"level": "CRITICAL", "message": "Fall", "source": "kho", "ts": 0})
     assert "CRITICAL" in msg and "kho" in msg

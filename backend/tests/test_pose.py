@@ -24,7 +24,7 @@ def test_low_visibility_is_partial():
     kps = [[0.5, 0.5, 0.0]] * 17
     out = classify_posture(kps, CFG, ASPECT)
     assert out["technique"] == "PARTIAL"
-    assert "MỘT PHẦN CỦA NGƯỜI" in out["label"]
+    assert "PARTIAL PERSON" in out["label"]
 
 
 def test_missing_face_is_partial():
@@ -48,7 +48,7 @@ def test_hallucinated_short_legs_is_partial():
         sc[i][0], sc[i][1], sc[i][2] = sc[11][0] if i % 2 else sc[12][0], y, 0.9
     out = classify_posture(sc, CFG, ASPECT)
     assert out["technique"] == "PARTIAL"
-    assert "chân" in out["detail"].lower() or "cắt" in out["detail"].lower()
+    assert "leg" in out["detail"].lower() or "crop" in out["detail"].lower()
 
 
 def test_bust_closeup_with_invented_legs_is_partial():
@@ -65,7 +65,7 @@ def test_bust_closeup_with_invented_legs_is_partial():
     k[15], k[16] = [0.45, 0.97, 0.65], [0.55, 0.97, 0.65]
     out = classify_posture(k, CFG, ASPECT)
     assert out["technique"] == "PARTIAL"
-    assert "chân" in out["detail"].lower() or "cắt" in out["detail"].lower()
+    assert "leg" in out["detail"].lower() or "crop" in out["detail"].lower()
 
 
 def test_fall_needs_wide_body_not_just_tilted_spine():

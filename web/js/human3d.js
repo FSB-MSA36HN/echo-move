@@ -1,13 +1,4 @@
-/* Realistic 3D worker for ECHO MOVE.
- *
- * A rigged humanoid (Mixamo skeleton, web/assets/models/worker.glb) dressed as a worker
- * (hi-vis vest, hard hat, gloves, boots) and posed from COCO-17 keypoints by retargeting
- * limb directions onto bones. Until / unless the GLTF loads, a procedural humanoid with the
- * same skeleton is shown, so the same retargeting code drives both.
- *
- * Plain script (no ES modules) so the UI keeps working from file://.
- * Public API: window.Human3D.{init, update, setLevel, setEnv, render, resize, info}
- */
+
 (function () {
   'use strict';
 
@@ -17,7 +8,7 @@
   const VIS = 0.3;
   const LEVEL_HEX = {SAFE: 0x22c55e, WARNING: 0xf59e0b, RISK: 0xef4444, CRITICAL: 0xef4444};
 
-  // bone -> child bone that defines its pointing direction
+  
   const DRIVEN = {
     LeftArm: 'LeftForeArm', LeftForeArm: 'LeftHand',
     RightArm: 'RightForeArm', RightForeArm: 'RightHand',
@@ -25,13 +16,13 @@
     RightUpLeg: 'RightLeg', RightLeg: 'RightFoot',
     Neck: 'Head'
   };
-  // bone -> [from keypoint, to keypoint] (COCO indices; 'neck'/'head' are synthetic)
+  
   const TARGET = {
     LeftArm: [5, 7], LeftForeArm: [7, 9], RightArm: [6, 8], RightForeArm: [8, 10],
     LeftUpLeg: [11, 13], LeftLeg: [13, 15], RightUpLeg: [12, 14], RightLeg: [14, 16],
     Neck: ['neck', 'head']
   };
-  // [parent kp, child kp, dims key] used to recover depth from foreshortening
+  
   const CHAIN = [[5, 7, 'upperArm'], [7, 9, 'foreArm'], [6, 8, 'upperArm'], [8, 10, 'foreArm'],
                  [11, 13, 'thigh'], [13, 15, 'shin'], [12, 14, 'thigh'], [14, 16, 'shin']];
 
@@ -46,7 +37,7 @@
     fx: {}
   };
 
-  // ---------------------------------------------------------------- scene
+  
   function init(container) {
     if (typeof THREE === 'undefined') return false;
     st.el = container;
@@ -142,7 +133,7 @@
     floor.receiveShadow = true;
     st.scene.add(floor);
 
-    // Yellow/black safety zone around the work area.
+    
     const tex = stripeTexture();
     const mat = new THREE.MeshStandardMaterial({map: tex, roughness: 0.6});
     const half = 1.3, w = 0.09;
@@ -157,7 +148,7 @@
       st.scene.add(m);
     });
 
-    // Back wall + crates + pallet rack for context.
+    
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(24, 6),
       new THREE.MeshStandardMaterial({color: 0x1f2937, roughness: 0.95}));
     wall.position.set(0, 3, -4.5);
@@ -197,7 +188,7 @@
   }
 
   function buildFx() {
-    // Warning beacon on a pole.
+    
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 10),
       new THREE.MeshStandardMaterial({color: 0x374151, metalness: 0.6, roughness: 0.4}));
     pole.position.set(1.7, 1.1, -1.4); pole.castShadow = true;
@@ -208,13 +199,13 @@
     lampLight.position.copy(lamp.position);
     st.scene.add(pole, lamp, lampLight);
 
-    // Floor ring under the worker coloured by safety level.
+    
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.68, 64),
       new THREE.MeshBasicMaterial({color: LEVEL_HEX.SAFE, transparent: true, opacity: 0.7, side: THREE.DoubleSide}));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.004;
     st.scene.add(ring);
 
-    // Two CCTV cameras with faint tracking beams to the worker's chest.
+    
     const camMat = new THREE.MeshStandardMaterial({color: 0xe5e7eb, roughness: 0.4, metalness: 0.3});
     const beams = [[-1.9, 2.6, 1.6], [1.9, 2.6, 1.6]].map(p => {
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.24), camMat);
@@ -227,7 +218,7 @@
       return {from: body.position.clone(), beam};
     });
 
-    // Dust/smoke particles (shown for DUST/SMOKE hazards).
+    
     const N = 900, pos = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) {
       pos[i * 3] = (Math.random() - 0.5) * 8;
@@ -240,7 +231,7 @@
     dust.visible = false;
     st.scene.add(dust);
 
-    // Fire glow (FIRE hazard).
+    
     const fire = new THREE.PointLight(0xff6a00, 0, 6, 2);
     fire.position.set(-1.8, 0.6, -0.8);
     const flame = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.8, 16),
@@ -252,7 +243,7 @@
     Object.assign(st.fx, {lamp, lampLight, ring, beams, dust, fire, flame});
   }
 
-  // ---------------------------------------------------------------- worker look
+  
   function hardHat(scale) {
     const g = new THREE.Group();
     const yellow = new THREE.MeshStandardMaterial({color: 0xfacc15, roughness: 0.35, metalness: 0.05});
@@ -280,7 +271,7 @@
     head.add(mouth);
   }
 
-  // Scene colours are authored in sRGB; the renderer works in linear space.
+  
   function linearize(root) {
     root.traverse(o => {
       const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
@@ -294,7 +285,7 @@
   }
   const lin = hex => new THREE.Color(hex).convertSRGBToLinear();
 
-  // Colours the single-material Xbot surface as worker clothing, using bind-pose height.
+  
   function dressMaterial(mat) {
     const m = new THREE.MeshStandardMaterial({
       color: 0xffffff, roughness: 0.78, metalness: 0.0, skinning: true, side: THREE.FrontSide
@@ -329,7 +320,7 @@ vec3 echoRegion(vec3 p, out float stripe) {
     return m;
   }
 
-  // ---------------------------------------------------------------- rigs
+  
   function buildProceduralRig() {
     const root = new THREE.Group();
     root.name = 'procedural';
@@ -459,7 +450,7 @@ vec3 echoRegion(vec3 p, out float stripe) {
     };
   }
 
-  // Orthonormal body frame: x = character's left, y = up (hips -> shoulders), z = facing.
+  
   function basis(up, lat) {
     const y = up.clone().normalize();
     let x = lat.clone().sub(y.clone().multiplyScalar(lat.dot(y)));
@@ -514,10 +505,10 @@ vec3 echoRegion(vec3 p, out float stripe) {
     else loader.load(MODEL_URL, onLoad, undefined, fromEmbedded);
   }
 
-  // ---------------------------------------------------------------- pose
-  // Keypoints -> body-space 3D points in metres (origin at hip midpoint, y up, z to camera).
-  // Parts the detector misses are filled in as a person standing upright: a missing torso half
-  // goes straight above/below the visible one, missing limbs hang straight down.
+  
+  
+  
+  
   function lift(kps, aspect, world) {
     const seen = i => !!kps[i] && kps[i][2] > VIS;
     const hasSh = seen(5) && seen(6), hasHip = seen(11) && seen(12);
@@ -532,8 +523,8 @@ vec3 echoRegion(vec3 p, out float stripe) {
       P.forEach(p => p.sub(hm));
     } else {
       const img = kps.map(k => new THREE.Vector3((k[0] - 0.5) * aspect, 0.5 - k[1], 0));
-      // Image units per metre from the least foreshortened segment (widths are only a fallback:
-      // detector shoulder/hip points sit wider than the skeleton's joint centres).
+      
+      
       const seg = (a, b, key) => seen(a) && seen(b) ? img[a].distanceTo(img[b]) / D[key] : 0;
       const segU = Math.max(
         seg(11, 13, 'thigh'), seg(12, 14, 'thigh'), seg(13, 15, 'shin'), seg(14, 16, 'shin'),
@@ -553,14 +544,14 @@ vec3 echoRegion(vec3 p, out float stripe) {
       const sm = img[5].clone().add(img[6]).multiplyScalar(0.5);
       const shW = img[5].distanceTo(img[6]), hipW = img[11].distanceTo(img[12]);
       const u = Math.max(hasSh && hasHip ? sm.distanceTo(hm) / D.torso : 0, segU);
-      // The scale estimate jumps between segments frame to frame; a slow average keeps the body steady.
+      
       st.u = st.u ? st.u + (u - st.u) * 0.12 : u;
       const us = st.u;
       side = shW / us < 0.4 * D.shW && hipW / us < 0.45 * D.hipW;
       for (let i = 0; i < 17; i++) P[i] = img[i].clone().sub(hm).divideScalar(us);
       P.hipX = hm.x / us;
-      // Recover depth lost in projection: a limb shorter than its true length points at the camera.
-      // Small shortening is treated as noise (keypoint jitter, body proportions).
+      
+      
       const depth = (l, L) => L * Math.sqrt(Math.max(0, 1 - Math.pow(l / (0.88 * L), 2)));
       const torso2 = P[5].clone().add(P[6]).multiplyScalar(0.5).length();
       const dzT = depth(torso2, D.torso);
@@ -568,7 +559,7 @@ vec3 echoRegion(vec3 p, out float stripe) {
       CHAIN.forEach(([a, b, key]) => {
         if (!seen(a) || !seen(b)) return;
         let dz = depth(Math.hypot(P[b].x - P[a].x, P[b].y - P[a].y), D[key]);
-        // Feet stay under the body: a shin runs from a forward knee back down to the ankle.
+        
         if (key === 'shin' && P[a].z > 0) dz = -Math.min(dz, P[a].z);
         const extra = P[a].z + dz - P[b].z;
         if (b === 7 || b === 8 || b === 13 || b === 14) {
@@ -587,8 +578,8 @@ vec3 echoRegion(vec3 p, out float stripe) {
       const dx = (head.x - sm.x) || (sm.x - hm.x) || 1;
       lat = new THREE.Vector3().crossVectors(up, new THREE.Vector3(Math.sign(dx), 0, 0));
     }
-    // Undetected limbs: straight down (along the body when lying), arms slightly away from the hips.
-    // A missing joint also replaces the joint below it, which is unreliable without its parent.
+    
+    
     const upN = up.clone().normalize();
     const down = upN.y > 0.5 ? new THREE.Vector3(0, -1, 0) : upN.clone().negate();
     const out = lat.clone().normalize();
@@ -621,7 +612,7 @@ vec3 echoRegion(vec3 p, out float stripe) {
     bone.updateMatrixWorld(true);
   }
 
-  // `a` is the fraction of the remaining rotation applied this call (1 = snap).
+  
   function pose(P, a) {
     const b = st.bones, R = st.rest;
     st.holder.updateMatrixWorld(true);
@@ -638,7 +629,7 @@ vec3 echoRegion(vec3 p, out float stripe) {
       tmpQ.setFromUnitVectors(R[n].dir, dir.normalize());
       setBodyQuat(b[n], tmpQ.clone().multiply(R[n].body), a);
     });
-    // Keep feet flat on the floor while upright; let them follow the shins when lying down.
+    
     const upright = P.up.clone().normalize().y > 0.5;
     const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(Qb);
     const yaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(fwd.x, fwd.z));
@@ -647,7 +638,7 @@ vec3 echoRegion(vec3 p, out float stripe) {
       if (upright) setBodyQuat(b[n], yaw.clone().multiply(R[n].body), a);
       else relax(b[n], a);
     });
-    // Grounding: lowest body point rests on the floor.
+    
     st.holder.updateMatrixWorld(true);
     const probes = [['LeftToe_End', 0], ['RightToe_End', 0], ['LeftFoot', 0.08], ['RightFoot', 0.08],
       ['LeftHand', 0.04], ['RightHand', 0.04], ['Head', 0.1], ['HeadTop_End', 0.05], ['Hips', 0.11],
@@ -659,8 +650,8 @@ vec3 echoRegion(vec3 p, out float stripe) {
     st.holder.position.x += (tx - st.holder.position.x) * a;
   }
 
-  // One-Euro filter (Casiez 2012) per keypoint coordinate: strong smoothing when still,
-  // little lag when moving fast. Coordinates are normalised image units.
+  
+  
   const EURO = {minCutoff: 0.8, beta: 4, dCutoff: 1};
   const euroAlpha = (cutoff, dt) => 1 / (1 + 1 / (2 * Math.PI * cutoff * dt));
   function smooth(key, pts, t, dims) {
@@ -686,7 +677,7 @@ vec3 echoRegion(vec3 p, out float stripe) {
 
   function update(person, aspect) {
     if (!st.ok || !st.bones) return;
-    // Incomplete person: keep last idle pose — do not retarget a broken skeleton.
+    
     if (person && person.safety && person.safety.technique === 'PARTIAL') {
       return;
     }
@@ -713,7 +704,7 @@ vec3 echoRegion(vec3 p, out float stripe) {
     if (wasHidden) for (let i = 0; i < 4; i++) pose(P, 1);
   }
 
-  // ---------------------------------------------------------------- status visuals
+  
   function setLevel(level) {
     if (!LEVEL_HEX[level]) level = 'SAFE';
     if (level === st.level) return;
@@ -734,8 +725,8 @@ vec3 echoRegion(vec3 p, out float stripe) {
   function render() {
     if (!st.ok) return;
     const dt = Math.min(st.clock.getDelta(), 0.1), t = st.clock.elapsedTime, fx = st.fx;
-    // Ease toward the latest pose every rendered frame (time constant ~0.12 s) instead of
-    // jumping whenever a detection arrives.
+    
+    
     if (st.visible && st.P && st.bones) pose(st.P, 1 - Math.exp(-dt * 8));
     const alarm = st.level !== 'SAFE';
     const pulse = 0.5 + 0.5 * Math.sin(t * (alarm ? 9 : 2));
@@ -755,7 +746,7 @@ vec3 echoRegion(vec3 p, out float stripe) {
       bm.beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
       bm.beam.material.opacity = 0.15 + 0.3 * pulse;
     });
-    // Fake FIRE/DUST/SMOKE environment FX disabled — IQA warnings are UI-only.
+    
     fx.dust.visible = false;
     st.scene.fog.near = 7;
     st.scene.fog.far = 18;

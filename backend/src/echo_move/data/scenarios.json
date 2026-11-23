@@ -94,9 +94,9 @@
     1,
     0
    ],
-   "label": "ĐỨNG",
-   "detail": "Bình thường",
-   "technique": "ĐỨNG"
+   "label": "STANDING",
+   "detail": "Normal",
+   "technique": "STANDING"
   },
   "env": {
    "hazards": [],
@@ -211,9 +211,9 @@
     1,
     0
    ],
-   "label": "NGỒI XỔM",
-   "detail": "Gối 119°",
-   "technique": "NGỒI XỔM"
+   "label": "SQUAT",
+   "detail": "Knee 119°",
+   "technique": "SQUAT"
   },
   "env": {
    "hazards": [],
@@ -328,9 +328,9 @@
     0,
     0
    ],
-   "label": "CÚI KHOM",
-   "detail": "Cúi 63°",
-   "technique": "CÚI KHOM"
+   "label": "STOOP",
+   "detail": "Bend 63°",
+   "technique": "STOOP"
   },
   "env": {
    "hazards": [],
@@ -445,8 +445,8 @@
     0,
     0
    ],
-   "label": "PHÁT HIỆN NGÃ",
-   "detail": "Nguy hiểm",
+   "label": "FALL DETECTED",
+   "detail": "Danger",
    "technique": "FALL"
   },
   "env": {
@@ -562,16 +562,16 @@
     1,
     0
    ],
-   "label": "ĐỨNG",
-   "detail": "Bình thường",
-   "technique": "ĐỨNG"
+   "label": "STANDING",
+   "detail": "Normal",
+   "technique": "STANDING"
   },
   "env": {
    "hazards": [
     {
      "name": "FIRE",
-     "label": "LỬA (12.5%)",
-     "advice": "GỌI 114"
+     "label": "FIRE (12.5%)",
+     "advice": "CALL 114"
     }
    ],
    "overall_level": "CRITICAL",
@@ -685,21 +685,21 @@
     1,
     0
    ],
-   "label": "ĐỨNG",
-   "detail": "Bình thường",
-   "technique": "ĐỨNG"
+   "label": "STANDING",
+   "detail": "Normal",
+   "technique": "STANDING"
   },
   "env": {
    "hazards": [
     {
-     "name": "BỤI",
-     "label": "BỤI",
-     "advice": "Khẩu trang"
+     "name": "DUST",
+     "label": "DUST",
+     "advice": "Face mask"
     },
     {
-     "name": "KHÓI",
-     "label": "KHÓI",
-     "advice": "Sơ tán"
+     "name": "SMOKE",
+     "label": "SMOKE",
+     "advice": "Evacuate"
     }
    ],
    "overall_level": "CRITICAL",
@@ -813,16 +813,16 @@
     1,
     0
    ],
-   "label": "KHÓ THẤY",
-   "detail": "Ảnh tối",
-   "technique": "ĐỨNG"
+   "label": "HARD TO SEE",
+   "detail": "Dark image",
+   "technique": "STANDING"
   },
   "env": {
    "hazards": [
     {
      "name": "DARK",
-     "label": "THIẾU SÁNG",
-     "advice": "Bật đèn"
+     "label": "LOW LIGHT",
+     "advice": "Turn on lights"
     }
    ],
    "overall_level": "CRITICAL",
@@ -936,21 +936,21 @@
     1,
     0
    ],
-   "label": "KHÔNG PHÁT HIỆN",
-   "detail": "Camera lỗi",
-   "technique": "ĐỨNG"
+   "label": "NO DETECTION",
+   "detail": "Camera fault",
+   "technique": "STANDING"
   },
   "env": {
    "hazards": [
     {
      "name": "DARK",
-     "label": "THIẾU SÁNG",
-     "advice": "Kiểm tra"
+     "label": "LOW LIGHT",
+     "advice": "Check"
     },
     {
-     "name": "KHÓI",
-     "label": "KHÓI/CHE",
-     "advice": "Vệ sinh"
+     "name": "SMOKE",
+     "label": "SMOKE/CHE",
+     "advice": "Clean"
     }
    ],
    "overall_level": "CRITICAL",

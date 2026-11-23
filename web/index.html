@@ -33,26 +33,26 @@
     <div class="hdr-status">
       <span id="beSt" class="pill off">Backend offline</span>
       <span id="liveDot" class="live off">STANDBY</span>
-      <span id="evBadge" class="cnt" title="Sự kiện chưa xử lý"></span>
+      <span id="evBadge" class="cnt" title="Unacked events"></span>
     </div>
-    <div class="hdr-src" role="toolbar" aria-label="Nguồn giám sát">
+    <div class="hdr-src" role="toolbar" aria-label="Monitor source">
       <button class="b" id="bAI" title="MediaPipe AI">AI Detect</button>
       <button class="b" id="bCam">Camera</button>
-      <select id="camPick" class="cam-pick" hidden aria-label="Chọn camera" title="Chọn webcam / cam trước·sau"></select>
-      <button class="b sm" id="bCamFlip" hidden title="Đổi camera trước / sau">↻ Cam</button>
-      <button class="b" id="bVid">Video / Ảnh</button>
+      <select id="camPick" class="cam-pick" hidden aria-label="Choose camera" title="Choose webcam / front·rear"></select>
+      <button class="b sm" id="bCamFlip" hidden title="Switch front / rear camera">↻ Cam</button>
+      <button class="b" id="bVid">Video / Image</button>
       <button class="b" id="bSrv">Server</button>
       <input id="file" type="file" accept="video/*,image/*" hidden>
     </div>
     <div class="hdr-actions">
-      <button class="b sm ghost" id="bTools" aria-expanded="false">Công cụ</button>
-      <button class="b sm" id="bMute" title="Bật/tắt còi">🔊</button>
+      <button class="b sm ghost" id="bTools" aria-expanded="false">Tools</button>
+      <button class="b sm" id="bMute" title="Mute/unmute siren">🔊</button>
     </div>
   </header>
 
   <div id="tools" class="tools" hidden>
     <div class="tools-row">
-      <span class="tools-label">Phân tích</span>
+      <span class="tools-label">Analysis</span>
       <button class="b sm" id="bRep">Report</button>
       <button class="b sm" id="bBen">Bench</button>
       <button class="b sm" id="bTst">Self-test</button>
@@ -61,7 +61,7 @@
     <div class="tools-row">
       <span class="tools-label">WebSocket</span>
       <input id="wsurl" type="text" value="ws://localhost:8000/ws/pose" data-config="wsUrl" spellcheck="false">
-      <span id="stt" class="tools-meta">Chọn Camera / Video / Server</span>
+      <span id="stt" class="tools-meta">Choose Camera / Video / Server</span>
     </div>
     <div id="st"></div>
   </div>
@@ -73,14 +73,14 @@
       <div class="panel-hd">
         <h3>Live feed</h3>
         <div class="panel-hd-actions">
-          <span id="mode" class="chip">CHỜ NGUỒN</span>
+          <span id="mode" class="chip">WAITING FOR SOURCE</span>
         </div>
       </div>
       <div class="kv">
         <video id="v" playsinline muted></video>
         <canvas id="ov"></canvas>
         <div id="kt"></div>
-        <div id="cb">CẢNH BÁO</div>
+        <div id="cb">ALERTS</div>
         <div id="badge">AI: OFF</div>
         <div id="bp">
           <div class="bp-title">BENCHMARK</div>
@@ -92,11 +92,11 @@
     </section>
 
     <aside class="rail">
-      <section class="panel view3d" aria-label="Mô phỏng 3D">
+      <section class="panel view3d" aria-label="3D simulation">
         <div class="panel-hd">
           <h3>Worker 3D</h3>
           <div class="panel-hd-actions">
-            <span id="c3dLabel" class="chip muted">Đứng yên</span>
+            <span id="c3dLabel" class="chip muted">Idle</span>
           </div>
         </div>
         <div id="R">
@@ -110,7 +110,7 @@
           <div class="panel-hd-actions"></div>
         </div>
         <div class="metric-card span2">
-          <h4>Phát hiện</h4>
+          <h4>Detections</h4>
           <div id="tt" class="metric-body det">--</div>
         </div>
         <div class="metric-card span2">
@@ -133,9 +133,9 @@
         <div id="iqa" class="metric-body iqa-panel-body panel-pad">--</div>
       </section>
 
-      <section class="panel" id="panel-iqa-warn" aria-label="Cảnh báo IQA">
+      <section class="panel" id="panel-iqa-warn" aria-label="IQA warnings">
         <div class="panel-hd">
-          <h3>Cảnh báo IQA</h3>
+          <h3>IQA warnings</h3>
           <div class="panel-hd-actions">
             <span class="chip muted">Badge theo metric</span>
           </div>
@@ -144,37 +144,37 @@
       </section>
     </div>
 
-    <section class="panel" id="panel-ev-stats" aria-label="Thống kê sự kiện">
+    <section class="panel" id="panel-ev-stats" aria-label="Event stats">
       <div class="panel-hd">
-        <h3>Thống kê sự kiện</h3>
+        <h3>Event stats</h3>
         <div class="panel-hd-actions">
           <div class="evbar">
-            <select id="evType" aria-label="Loại">
-              <option value="">Tất cả</option>
-              <option value="FALL">Ngã</option>
-              <option value="SQUAT">Ngồi xổm</option>
-              <option value="STOOP">Cúi khom</option>
+            <select id="evType" aria-label="Type">
+              <option value="">All</option>
+              <option value="FALL">Fall</option>
+              <option value="SQUAT">Squat</option>
+              <option value="STOOP">Bend khom</option>
             </select>
-            <select id="evHours" aria-label="Thời gian">
-              <option value="1">1 giờ</option>
-              <option value="24" selected>24 giờ</option>
-              <option value="168">7 ngày</option>
-              <option value="720">30 ngày</option>
-              <option value="">Tất cả</option>
+            <select id="evHours" aria-label="Time range">
+              <option value="1">1 hour</option>
+              <option value="24" selected>24 hours</option>
+              <option value="168">7 days</option>
+              <option value="720">30 days</option>
+              <option value="">All</option>
             </select>
-            <label class="chk"><input type="checkbox" id="evUnack"> Chưa xử lý</label>
+            <label class="chk"><input type="checkbox" id="evUnack"> Unacknowledged</label>
             <button class="b sm" id="evRef">↻</button>
             <a class="b sm" id="evCsv" href="#" download>CSV</a>
           </div>
         </div>
       </div>
       <div id="evStats" class="stats panel-pad"></div>
-      <p class="panel-help">Bộ lọc áp dụng cho thống kê, biểu đồ giờ và danh sách ảnh bên dưới.</p>
+      <p class="panel-help">Filters apply to stats, the hourly chart, and the image list below.</p>
     </section>
 
-    <section class="panel" id="panel-ev-chart" aria-label="Biểu đồ sự kiện theo giờ">
+    <section class="panel" id="panel-ev-chart" aria-label="Hourly event chart">
       <div class="panel-hd">
-        <h3>Sự kiện theo giờ trong ngày</h3>
+        <h3>Events by hour of day</h3>
         <div class="panel-hd-actions">
           <span class="chip muted">0–23h</span>
         </div>
@@ -184,18 +184,18 @@
       </div>
     </section>
 
-    <section class="panel" id="panel-ev-list" aria-label="Danh sách ảnh sự kiện">
+    <section class="panel" id="panel-ev-list" aria-label="Event image list">
       <div class="panel-hd">
-        <h3>Danh sách &amp; ảnh</h3>
+        <h3>List &amp; images</h3>
         <div class="panel-hd-actions">
-          <span class="chip muted">Snapshot · xác nhận</span>
+          <span class="chip muted">Snapshot · confirm</span>
         </div>
       </div>
       <div id="evList" class="panel-scroll ev-gallery"></div>
       <div id="evMore"></div>
     </section>
 
-    <section class="panel" id="panel-sys" aria-label="Hệ thống">
+    <section class="panel" id="panel-sys" aria-label="System">
       <div class="panel-hd">
         <h3>System</h3>
         <div class="panel-hd-actions">
@@ -214,7 +214,7 @@
         <div class="sys-item"><span class="k">Unack 24h</span><span class="v" id="sysUnack">--</span></div>
         <div class="sys-item"><span class="k">Notify</span><span class="v" id="sysNotify">--</span></div>
       </div>
-      <div id="dbc" class="sys-dbg">Đang khởi động…</div>
+      <div id="dbc" class="sys-dbg">Starting…</div>
     </section>
 
     <section class="panel" id="panel-cam" aria-label="Camera server">
@@ -231,7 +231,7 @@
 </div>
 
 <div id="toasts" aria-live="assertive"></div>
-<div id="imgv" hidden><img alt="Ảnh sự kiện"><div class="cap"></div></div>
+<div id="imgv" hidden><img alt="Event image"><div class="cap"></div></div>
 
 <script src="js/config.js?v=44"></script>
 <script src="js/backend.js?v=44"></script>

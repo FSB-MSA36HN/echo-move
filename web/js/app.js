@@ -4,7 +4,7 @@ window.onerror = (msg, url, line, col, err) => {
   const d = document.getElementById('dbc');
   if (d) {
     d.classList.add('err');
-    d.textContent = `LỖI: ${msg}\n  ${(url||'').split('/').pop()}:${line}:${col}`;
+    d.textContent = `ERROR: ${msg}\n  ${(url||'').split('/').pop()}:${line}:${col}`;
   }
   console.error('[ECHO]', msg, url, line, col, err);
   return false;
@@ -24,7 +24,7 @@ const S = {
   mIQA:null, mFile:null, mMtime:0, mTimer:null, mAuto:true,
   bench:{on:false},
   sess:{on:false, hist:[]},
-  ext:null,  // server camera id currently driving the 3D view (Camera tab)
+  ext:null,  
   cam:{devices:[], deviceId:null, facing:'environment'}
 };
 
@@ -48,13 +48,12 @@ const MP2COCO = [MPMAP.nose,MPMAP.left_eye,MPMAP.right_eye,MPMAP.left_ear,MPMAP.
 const $ = id => document.getElementById(id);
 if (window.ECHO_CONFIG && $('wsurl')) $('wsurl').value = window.ECHO_CONFIG.wsUrl;
 
-// ========== LOADING ==========
 const STEPS = [
   ['DOM', () => !!($('v') && $('ov') && $('c3d'))],
   ['Canvas', () => { $('ov').width = 640; $('ov').height = 480; return true; }],
   ['Three.js', () => { S.lib = typeof THREE !== 'undefined'; return S.lib; }],
   ['Scene 3D', () => init3D()],
-  ['Người 3D', () => !S.three || Human3D.info().ok],
+  ['3D worker', () => !S.three || Human3D.info().ok],
   ['Events', () => { bind(); return true; }],
   ['Idle', () => { showIdle(); return true; }],
   ['Loop', () => { requestAnimationFrame(loop); return true; }]
@@ -90,14 +89,13 @@ function loadStep() {
   setTimeout(loadStep, 100);
 }
 
-// ========== MEDIAPIPE ==========
 async function initPose() {
   if (S.pose_ready) return true;
   if (S.pose_loading) return false;
   S.pose_loading = true;
   $('ap').style.display = 'block';
   $('apb').style.width = '10%';
-  $('stt').textContent = 'Đang tải MediaPipe (~3-8s)...';
+  $('stt').textContent = 'Loading MediaPipe (~3-8s)...';
   try {
     const mp = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.0");
     $('apb').style.width = '40%';
@@ -118,14 +116,14 @@ async function initPose() {
     S.pose_ready = true;
     S.pose_loading = false;
     setTimeout(() => $('ap').style.display = 'none', 800);
-    $('stt').textContent = '✅ MediaPipe sẵn sàng';
+    $('stt').textContent = '✅ MediaPipe ready';
     return true;
   } catch (e) {
     console.error('MP:', e);
     $('ap').style.display = 'none';
     S.pose_loading = false;
     S.pose_ready = false;
-    $('stt').textContent = '❌ MediaPipe không tải được';
+    $('stt').textContent = '❌ MediaPipe failed to load';
     return false;
   }
 }
@@ -152,7 +150,6 @@ function _segLen(kps, a, b) {
   return Math.hypot(dx, dy);
 }
 
-// Full standing: hip→ankle ≈ 7–9× ear span. Bust close-up with invented legs ≈ 1–2×.
 const MIN_LEG_TO_FACE = 2.2;
 
 function faceSize(kps0) {
@@ -165,45 +162,45 @@ function faceSize(kps0) {
 }
 
 function legsLookComplete(kps0) {
-  // Full L+R knee→ankle; reject short / face-relative hallucinated legs (bust crop).
+  
   const left = kps0[13][2] > VIS && kps0[15][2] > VIS;
   const right = kps0[14][2] > VIS && kps0[16][2] > VIS;
-  if (!(left && right)) return {ok: false, detail: 'Thiếu chân'};
-  if (kps0[11][2] <= VIS || kps0[12][2] <= VIS) return {ok: false, detail: 'Thiếu hông'};
+  if (!(left && right)) return {ok: false, detail: 'Missing legs'};
+  if (kps0[11][2] <= VIS || kps0[12][2] <= VIS) return {ok: false, detail: 'Missing hips'};
   const tors = [_segLen(kps0,5,11), _segLen(kps0,6,12)].filter(v => v != null);
   const legs = [_segLen(kps0,11,15), _segLen(kps0,12,16)].filter(v => v != null);
-  if (!tors.length || !legs.length) return {ok: false, detail: 'Thiếu chân'};
+  if (!tors.length || !legs.length) return {ok: false, detail: 'Missing legs'};
   const torso = tors.reduce((a,b)=>a+b,0) / tors.length;
   const leg = legs.reduce((a,b)=>a+b,0) / legs.length;
   if (torso > 1e-4 && leg < 0.75 * torso)
-    return {ok: false, detail: 'Thiếu chân (cắt dưới)'};
+    return {ok: false, detail: 'Missing legs (cropped)'};
   const fs = faceSize(kps0);
   if (fs != null && leg < MIN_LEG_TO_FACE * fs)
-    return {ok: false, detail: 'Thiếu chân (cận cảnh / cắt dưới)'};
+    return {ok: false, detail: 'Missing legs (close-up / cropped)'};
   const vis = kps0.filter(k => k[2] > VIS);
   const y1 = Math.max(...vis.map(k => k[1]));
   if (y1 > 0.97 && leg < 0.95 * torso)
-    return {ok: false, detail: 'Cắt mép khung hình'};
+    return {ok: false, detail: 'Cropped at frame edge'};
   if (y1 > 0.97 && kps0[5][2] > VIS && kps0[6][2] > VIS) {
     const shy = (kps0[5][1] + kps0[6][1]) / 2;
     if (shy > 0.55 && (fs == null || leg < 3.5 * fs))
-      return {ok: false, detail: 'Cắt nửa dưới cơ thể'};
+      return {ok: false, detail: 'Lower body cropped'};
   }
   return {ok: true, detail: ''};
 }
 
 function isPartialBody(kps0) {
   if (!kps0 || kps0.length < 17)
-    return {partial: true, detail: 'Không đủ skeleton'};
+    return {partial: true, detail: 'Incomplete skeleton'};
   const rawVis = kps0.filter(k => k[2] > VIS).length;
   if (rawVis < 10)
-    return {partial: true, detail: `Chỉ thấy ${rawVis}/17 điểm`};
+    return {partial: true, detail: `Only ${rawVis}/17 points`};
   if (![0,1,2,3,4].some(i => kps0[i][2] > VIS))
-    return {partial: true, detail: 'Thiếu mặt'};
+    return {partial: true, detail: 'Missing face'};
   if (![5,6,11,12].every(i => kps0[i][2] > VIS))
-    return {partial: true, detail: 'Thiếu vai/hông'};
+    return {partial: true, detail: 'Missing shoulders/hips'};
   const arms = [7,8,9,10].filter(i => kps0[i][2] > VIS).length;
-  if (arms < 2) return {partial: true, detail: 'Thiếu tay'};
+  if (arms < 2) return {partial: true, detail: 'Missing arms'};
   const lg = legsLookComplete(kps0);
   if (!lg.ok) return {partial: true, detail: lg.detail};
   const vis = kps0.filter(k => k[2] > VIS);
@@ -212,15 +209,14 @@ function isPartialBody(kps0) {
   const atEdge = x0 < .03 || y0 < .03 || x1 > .97 || y1 > .97;
   const legs = [13,14,15,16].filter(i => kps0[i][2] > VIS).length;
   if (atEdge && legs < 4)
-    return {partial: true, detail: 'Cắt mép khung hình'};
+    return {partial: true, detail: 'Cropped at frame edge'};
   return {partial: false, detail: ''};
 }
 
-// Keypoints are normalised (x/width, y/height); `aspect` = width/height restores true angles.
 function classify(kps0, aspect) {
   const gate = isPartialBody(kps0);
   if (gate.partial)
-    return {level:'WARNING',color:[1,.92,.15],label:'MỘT PHẦN CỦA NGƯỜI',detail:gate.detail,technique:'PARTIAL'};
+    return {level:'WARNING',color:[1,.92,.15],label:'PARTIAL PERSON',detail:gate.detail,technique:'PARTIAL'};
   const kps = kps0.map(k => [k[0]*(aspect||1), k[1], k[2]]);
   const vy = (kps[5][1]+kps[6][1])/2, hy = (kps[11][1]+kps[12][1])/2;
   const vx = (kps[5][0]+kps[6][0])/2, hx = (kps[11][0]+kps[12][0])/2;
@@ -240,10 +236,10 @@ function classify(kps0, aspect) {
                  signals: {lying, head_low: headLow, collapsed: false}};
   const r = (o) => Object.assign(o, extra);
   if (isFall(lying, headLow, false))
-    return r({level:'RISK',color:[1,0,0],label:'PHÁT HIỆN NGÃ',detail: lying ? `Thân ${sp.toFixed(0)}° · nằm ngang` : 'Đầu thấp ngang hông',technique:'FALL'});
-  if (knee < 140 && sp < 45) return r({level:'SAFE',color:[0,1,0],label:'NGỒI XỔM',detail:`Gối ${knee.toFixed(0)}° · Lưng ${sp.toFixed(0)}°`,technique:'SQUAT'});
-  if (sp > 60) return r({level:'RISK',color:[1,0,0],label:'CÚI KHOM',detail:`Cúi ${sp.toFixed(0)}°`,technique:'STOOP'});
-  return r({level:'SAFE',color:[0,1,0],label:'ĐỨNG',detail:'Bình thường',technique:'STANDING'});
+    return r({level:'RISK',color:[1,0,0],label:'FALL DETECTED',detail: lying ? `Torso ${sp.toFixed(0)}° · lying` : 'Head near hip level',technique:'FALL'});
+  if (knee < 140 && sp < 45) return r({level:'SAFE',color:[0,1,0],label:'SQUAT',detail:`Knee ${knee.toFixed(0)}° · Spine ${sp.toFixed(0)}°`,technique:'SQUAT'});
+  if (sp > 60) return r({level:'RISK',color:[1,0,0],label:'STOOP',detail:`Bend ${sp.toFixed(0)}°`,technique:'STOOP'});
+  return r({level:'SAFE',color:[0,1,0],label:'STANDING',detail:'Normal',technique:'STANDING'});
 }
 
 function isFall(lying, headLow, collapsed) {
@@ -251,7 +247,6 @@ function isFall(lying, headLow, collapsed) {
   return (+lying) + (+!!headLow) + (+collapsed) >= 2;
 }
 
-// REBA (Hignett & McAtamney 2000) from one 2D frame; load/coupling/twist/wrist scored neutral.
 const REBA_A = [[[1,2,3,4],[1,2,3,4],[3,3,5,6]],[[2,3,4,5],[3,4,5,6],[4,5,6,7]],[[2,4,5,6],[4,5,6,7],[5,6,7,8]],
   [[3,5,6,7],[5,6,7,8],[6,7,8,9]],[[4,6,7,8],[6,7,8,9],[7,8,9,9]]];
 const REBA_B = [[[1,2,2],[1,2,3]],[[1,2,3],[2,3,4]],[[3,4,5],[4,5,5]],[[4,5,5],[5,6,7]],[[6,7,8],[7,8,8]],[[7,8,8],[8,9,9]]];
@@ -285,8 +280,6 @@ function reba(k, sp, knee) {
   return REBA_C[Math.min(A,12)-1][Math.min(B,12)-1];
 }
 
-// Per-person standing baseline: a body collapsed to < 50 % of its standing height with the
-// hips dropped is the "collapsed" fall signal (catches falls towards/away from the camera).
 const FALL_BASE = {};
 function fallRefine(id, s, t) {
   if (!s || !s.signals) return s;
@@ -303,8 +296,8 @@ function fallRefine(id, s, t) {
   if (!(s.height < .5 * b.h && s.hip_y - b.hip > .2 * b.h)) return s;
   const out = {...s, signals: {...s.signals, collapsed: true}};
   if ((s.signals.lying || s.knee_deg >= 140) && isFall(s.signals.lying, s.signals.head_low, true))
-    Object.assign(out, {level:'RISK', color:[1,0,0], label:'PHÁT HIỆN NGÃ', technique:'FALL',
-                        detail:`Đổ người (cao ${Math.round(100 * s.height / b.h)}% lúc đứng)`});
+    Object.assign(out, {level:'RISK', color:[1,0,0], label:'FALL DETECTED', technique:'FALL',
+                        detail:`Collapsed (height ${Math.round(100 * s.height / b.h)}% of standing)`});
   return out;
 }
 
@@ -345,7 +338,6 @@ function detect() {
   } catch (e) { S.dbg.err = 'Detect: ' + e.message; }
 }
 
-// ========== 3D ==========
 function init3D() {
   if (!S.lib || !window.Human3D) return false;
   if (!Human3D.init($('c3d'))) return false;
@@ -397,7 +389,6 @@ function render2D(kps) {
   c.shadowBlur = 0;
 }
 
-// ========== IQA ==========
 function calcIQA() {
   if (!S.ready) return null;
   const v = $('v');
@@ -449,13 +440,13 @@ function iqaWarnings(q) {
   if (!q) return {warnings:[], hazards:[], overall_level:'SAFE', overall_color:[0,1,0]};
   const warnings = [];
   const add = (code, label, metric, value) =>
-    warnings.push({code, name:code, label, metric, value, advice:'Kiểm tra camera'});
-  if (q.blur < IQA_THRESH.blur) add('BLUR', 'Ảnh mờ', 'blur', q.blur);
-  if (q.noise < IQA_THRESH.noise) add('NOISE', 'Ảnh nhiễu', 'noise', q.noise);
-  if (q.contrast < IQA_THRESH.contrast) add('CONTRAST', 'Tương phản thấp', 'contrast', q.contrast);
-  if (q.exposure < IQA_THRESH.exposureDark) add('DARK', 'Ảnh tối', 'exposure', q.exposure);
-  else if (q.exposure > IQA_THRESH.exposureGlare) add('GLARE', 'Ảnh chói sáng', 'exposure', q.exposure);
-  if (q.overall < IQA_LOW_OVERALL) add('LOW_Q', 'Ảnh kém (tổng)', 'overall', q.overall);
+    warnings.push({code, name:code, label, metric, value, advice:'Check camera'});
+  if (q.blur < IQA_THRESH.blur) add('BLUR', 'Blurry image', 'blur', q.blur);
+  if (q.noise < IQA_THRESH.noise) add('NOISE', 'Noisy image', 'noise', q.noise);
+  if (q.contrast < IQA_THRESH.contrast) add('CONTRAST', 'Low contrast', 'contrast', q.contrast);
+  if (q.exposure < IQA_THRESH.exposureDark) add('DARK', 'Dark image', 'exposure', q.exposure);
+  else if (q.exposure > IQA_THRESH.exposureGlare) add('GLARE', 'Glare / overexposed', 'exposure', q.exposure);
+  if (q.overall < IQA_LOW_OVERALL) add('LOW_Q', 'Low overall quality', 'overall', q.overall);
   let level = 'SAFE', color = [0,1,0];
   if (q.overall < IQA_LOW_OVERALL) { level = 'RISK'; color = [1,.65,0]; }
   else if (warnings.length) { level = 'WARNING'; color = [1,.65,0]; }
@@ -476,7 +467,7 @@ function renderIqaPanel(q) {
     metricRow('Contrast', q.contrast, q.contrast < IQA_THRESH.contrast) +
     metricRow('Noise', q.noise, q.noise < IQA_THRESH.noise) +
     metricRow('Exposure', q.exposure, q.exposure < IQA_THRESH.exposureDark || q.exposure > IQA_THRESH.exposureGlare) +
-    `<div class="row"><b style="color:${oBad?'#ef4444':'var(--c)'}">Tổng</b><b style="color:${oBad?'#ef4444':'var(--c)'}">${q.overall}</b></div>`;
+    `<div class="row"><b style="color:${oBad?'#ef4444':'var(--c)'}">Overall</b><b style="color:${oBad?'#ef4444':'var(--c)'}">${q.overall}</b></div>`;
 }
 
 function warningList(env) {
@@ -485,11 +476,11 @@ function warningList(env) {
 
 function showIdle() {
   S.mode = 'idle';
-  if ($('stt')) $('stt').textContent = 'Chọn Camera / Video / Server';
+  if ($('stt')) $('stt').textContent = 'Choose Camera / Video / Server';
   const el = $('mode');
-  if (el) { el.textContent = 'CHỜ NGUỒN'; el.className = 'chip muted'; }
+  if (el) { el.textContent = 'WAITING FOR SOURCE'; el.className = 'chip muted'; }
   if ($('iqa')) $('iqa').innerHTML = '--';
-  if ($('mt')) $('mt').innerHTML = '<div class="row"><span>Mức</span><b style="color:var(--ok)">SAFE</b></div>';
+  if ($('mt')) $('mt').innerHTML = '<div class="row"><span>Level</span><b style="color:var(--ok)">SAFE</b></div>';
   if ($('tt')) $('tt').textContent = '--';
   if ($('cb')) $('cb').style.display = 'none';
   setSysIqa(null, null);
@@ -528,7 +519,7 @@ function draw2D(ds) {
       const pad = 8;
       ctx.strokeStyle = mau; ctx.lineWidth = partial ? 3 : 2;
       ctx.strokeRect(box[0]-pad, box[1]-pad, (box[2]-box[0])+pad*2, (box[3]-box[1])+pad*2);
-      const label = partial ? `P${pid} - Chỉ hiển thị một phần người` : `P${pid}`;
+      const label = partial ? `P${pid} - Partial person only` : `P${pid}`;
       ctx.font = 'bold 12px IBM Plex Sans, sans-serif';
       const tw = ctx.measureText(label).width;
       const lx = box[0]-pad, ly = Math.max(16, box[1]-pad - 4);
@@ -537,7 +528,7 @@ function draw2D(ds) {
       ctx.fillStyle = '#0b1220';
       ctx.fillText(label, lx + 5, ly - 2);
     }
-    // Complete person only: draw COCO-17 skeleton (partial would be misleading).
+    
     if (partial) return;
     ctx.strokeStyle = mau; ctx.lineWidth = 3;
     ctx.shadowColor = mau; ctx.shadowBlur = 8;
@@ -557,14 +548,11 @@ function draw2D(ds) {
   });
 }
 
-// ========== MATLAB BRIDGE ==========
 function procMatlabIQA(m) {
-  // Panel UI removed — keep state for optional Report / tools only.
+  
   S.mIQA = m && m.available !== false ? m : null;
 }
 
-// Auto mode: the backend reads the newest output/*_iqa.json written by MATLAB, so the web
-// picks up new results without choosing a file. Manual load / demo switch auto off.
 function setMatlabStatus(text, color) {
   const el = $('jst');
   if (!el) return;
@@ -589,7 +577,7 @@ function setMatlabAuto(on) {
 async function autoMatlab() {
   if (!S.mAuto) return;
   if (!window.EchoBackend || !EchoBackend.online) {
-    setMatlabStatus('Tự động: chờ backend (make run) — hoặc bấm 📂 Nạp', '#94a3b8');
+    setMatlabStatus('Auto: waiting for backend (make run) — or click 📂 Load', '#94a3b8');
     return;
   }
   try {
@@ -597,13 +585,13 @@ async function autoMatlab() {
     if (!S.mAuto) return;
     if (d && d.available) {
       procMatlabIQA(d);
-      const age = d._age_seconds != null ? ` · ${d._age_seconds}s trước` : '';
-      setMatlabStatus(`🔄 Tự động: ${d._source_file || d.video || 'MATLAB'}${age}`, '#00ff88');
+      const age = d._age_seconds != null ? ` · ${d._age_seconds}s ago` : '';
+      setMatlabStatus(`🔄 Auto: ${d._source_file || d.video || 'MATLAB'}${age}`, '#00ff88');
     } else {
-      setMatlabStatus('Tự động: chưa có output/*_iqa.json — chạy MATLAB', '#f59e0b');
+      setMatlabStatus('Auto: no output/*_iqa.json yet — run MATLAB', '#f59e0b');
     }
   } catch (e) {
-    setMatlabStatus('Tự động: lỗi đọc /matlab_iqa', '#ef4444');
+    setMatlabStatus('Auto: failed to read /matlab_iqa', '#ef4444');
   }
 }
 
@@ -659,7 +647,6 @@ async function watchJSON() {
   } catch (e) {}
 }
 
-// ========== PROCESS DATA ==========
 function process(data) {
   if (!data) return;
   if (S.mAuto && data.matlab_iqa && data.matlab_iqa.available !== false) procMatlabIQA(data.matlab_iqa);
@@ -683,18 +670,18 @@ function process(data) {
     const e = data.env_hazards || iqaWarnings(data.quality);
     const warns = warningList(e);
     const m = `rgb(${(e.overall_color||[0,1,0]).map(c => Math.round(c*255)).join(',')})`;
-    let h = `<div class="row"><span>Mức</span><b style="color:${m}">${e.overall_level||'SAFE'}</b></div>`;
-    if (!warns.length) h += `<div class="row"><span style="color:#94a3b8">Không cảnh báo</span><span></span></div>`;
+    let h = `<div class="row"><span>Level</span><b style="color:${m}">${e.overall_level||'SAFE'}</b></div>`;
+    if (!warns.length) h += `<div class="row"><span style="color:#94a3b8">No warnings</span><span></span></div>`;
     warns.forEach(x => { h += `<div class="row"><span style="color:#ef4444">${x.label}</span><span>${x.advice||''}</span></div>`; });
     $('mt').innerHTML = h;
     if (warns.length) {
       $('cb').style.display = 'block';
-      $('cb').textContent = warns.slice(0, 2).map(w => w.label.replace(/^Ảnh /,'').toUpperCase()).join(' · ');
+      $('cb').textContent = warns.slice(0, 2).map(w => w.label.replace(/^Blurry |^Noisy |^Dark |^Glare /, '').toUpperCase()).join(' · ');
     } else $('cb').style.display = 'none';
   }
 
   const ds = data.persons || [];
-  $('tt').textContent = ds.length > 0 ? `${ds.length} người` : 'Không có';
+  $('tt').textContent = ds.length > 0 ? `${ds.length} people` : 'None';
 
   if (ds[0] && ds[0].safety) {
     S.safety = ds[0].safety.level;
@@ -709,7 +696,7 @@ function process(data) {
 
   if (S.three) {
     Human3D.update(ds[0] || null, srcAspect());
-    Human3D.setEnv([]);  // IQA warnings are UI-only; no fake FIRE/DUST/SMOKE FX
+    Human3D.setEnv([]);  
   } else if (S.ctx2d) render2D(ds.length > 0 ? ds[0].keypoints : null);
 
   draw2D(ds);
@@ -721,8 +708,6 @@ function process(data) {
   if (S.log.length > 3000) S.log.shift();
 }
 
-// Server payloads carry alerts already confirmed by the backend; everything computed in the
-// browser (scenarios, presets, MediaPipe) goes through the same temporal rules locally.
 function alertsFor(data) {
   if (!window.EchoAlerts) return;
   if (S.mode === 'server') { (data.alerts || []).forEach(a => EchoAlerts.raise(a, true)); return; }
@@ -746,7 +731,6 @@ function snapshot() {
   return c.toDataURL('image/jpeg', .7);
 }
 
-// Camera tab: a server camera drives the 3D worker instead of the local source.
 window.EchoApp = {
   drive(d, camId) {
     S.ext = camId;
@@ -761,12 +745,12 @@ window.EchoApp = {
   release() {
     if (!S.ext) return;
     S.ext = null;
-    $('c3dLabel').textContent = 'Đứng yên';
+    $('c3dLabel').textContent = 'Idle';
   }
 };
 
 window.EchoTabs = {
-  // Compatibility shim: toast clicks scroll to Events / Cameras deck panels.
+  
   current: 'ops',
   show(name) {
     const map = {mon: null, cam: 'panel-cam', evt: 'panel-ev-stats'};
@@ -836,7 +820,6 @@ function updateBench(b, q) {
   if (q) $('bpf').textContent = (q.time_fast_ms || 0).toFixed(1) + ' ms';
 }
 
-// ========== MAIN LOOP ==========
 function loop(now) {
   requestAnimationFrame(loop);
   try {
@@ -858,7 +841,7 @@ function procVideo() {
   const v = $('v');
   if (v.paused || v.readyState < 2) { S.dbg.video = 'loading'; return; }
   S.dbg.video = `${v.videoWidth}x${v.videoHeight}`;
-  if (S.ai_on && S.pose_ready) return;  // detect() already called process()
+  if (S.ai_on && S.pose_ready) return;  
   const q = calcIQA();
   if (!q) return;
   S.frame++;
@@ -893,7 +876,7 @@ function updDebug() {
   const t = S.three ? '3D' : '2D';
   const ai = S.ai_on && S.pose_ready ? `AI:${S.det_fps}fps` : 'AI:OFF';
   const src = S.mIQA ? 'MATLAB' : 'Live';
-  d.textContent = `[${S.mode.toUpperCase()}] ${t} | FPS:${S.fps} | ${ai} | IQA:${src} | Video:${S.dbg.video} | ${S.ext ? 'Cam:' + S.ext + ' | ' : ''}An toàn:${S.safety} | Log:${S.log.length}` + (S.dbg.err ? ` | LỖI:${S.dbg.err}` : '');
+  d.textContent = `[${S.mode.toUpperCase()}] ${t} | FPS:${S.fps} | ${ai} | IQA:${src} | Video:${S.dbg.video} | ${S.ext ? 'Cam:' + S.ext + ' | ' : ''}Safety:${S.safety} | Log:${S.log.length}` + (S.dbg.err ? ` | ERROR:${S.dbg.err}` : '');
   updateSystemPanel();
   const b = $('badge');
   if (S.pose_loading) { b.textContent = '⏳ AI...'; b.style.background = '#0ea5e9'; b.style.display = 'block'; }
@@ -925,7 +908,6 @@ function updAI() {
   else { b.textContent = '🔬 AI OFF'; b.style.background = '#64748b'; b.classList.remove('on'); }
 }
 
-// ========== SESSION CHART ==========
 function drawSess() {
   const c = $('scc');
   if (!c || !c.clientWidth) return;
@@ -940,7 +922,7 @@ function drawSess() {
   const hist = S.sess.hist.slice(-100);
   if (hist.length < 2) {
     x.fillStyle = '#64748b'; x.font = '10px monospace';
-    x.fillText('Chưa có dữ liệu', 10, H/2);
+    x.fillText('No data yet', 10, H/2);
     return;
   }
   x.strokeStyle = '#00ffcc'; x.lineWidth = 2;
@@ -962,7 +944,6 @@ function drawSess() {
   x.fillText('IQA', 5, 10);
 }
 
-// ========== REPORT ==========
 function sessionStats() {
   const h = S.sess.hist;
   if (h.length === 0) return {piqe:0,blur:0,contrast:0,noise:0,exposure:0,
@@ -1015,7 +996,7 @@ th{background:#f8fafc;color:#1e40af;}
 </style></head><body>
 <h1>📊 ECHO MOVE v22.0 — IQA Report</h1>
 <p><b>Video:</b> ${S.dbg.video}<br>
-<b>Thời gian:</b> ${now.toLocaleString('vi-VN')}<br>
+<b>Time:</b> ${now.toLocaleString('vi-VN')}<br>
 <b>Mode:</b> ${S.mode.toUpperCase()} | <b>AI:</b> ${S.ai_on ? 'ON' : 'OFF'}<br>
 <b>Samples:</b> ${s.total} frames</p>
 <h2>1. IQA Metrics</h2>
@@ -1026,7 +1007,7 @@ th{background:#f8fafc;color:#1e40af;}
   <div class="metric"><div class="label">Noise</div><div class="value">${s.noise.toFixed(1)}</div></div>
   <div class="metric"><div class="label">Exposure</div><div class="value">${s.exposure.toFixed(1)}</div></div>
   <div class="metric ${s.overall<60?'danger':s.overall<80?'warning':''}">
-    <div class="label">TỔNG</div><div class="value">${s.overall.toFixed(1)}</div></div>
+    <div class="label">OVERALL</div><div class="value">${s.overall.toFixed(1)}</div></div>
 </div>
 <p style="margin-top:15px;"><b>Status:</b> <span class="badge ${s.status}">${s.status}</span>
 &nbsp; <b>Min/Max:</b> ${s.min.toFixed(1)} / ${s.max.toFixed(1)}
@@ -1067,11 +1048,11 @@ Generated by ECHO MOVE v22.0 — ${now.toISOString()}</p>
     const a = document.createElement('a');
     a.href = url; a.download = `ECHO_Report_${Date.now()}.html`;
     a.click(); URL.revokeObjectURL(url);
-    $('bRep').textContent = '✅ Đã xuất';
+    $('bRep').textContent = '✅ Exported';
     setTimeout(() => { $('bRep').textContent = '📊 Report'; }, 2000);
   } catch (e) {
     console.error(e);
-    $('bRep').textContent = '❌ Lỗi';
+    $('bRep').textContent = '❌ Error';
     setTimeout(() => { $('bRep').textContent = '📊 Report'; }, 2000);
   }
 }
@@ -1082,16 +1063,15 @@ function toggleBench() {
   $('bBen').classList.toggle('on', S.bench.on);
 }
 
-// ========== EVENTS ==========
 function bind() {
   $('bAI').onclick = async () => {
     if (S.pose_ready) { S.ai_on = !S.ai_on; updAI(); return; }
     if (S.pose_loading) return;
-    $('bAI').textContent = '⏳ Đang tải...';
+    $('bAI').textContent = '⏳ Loading...';
     const ok = await initPose();
     if (ok) { S.ai_on = true; updAI(); }
     else {
-      $('bAI').textContent = '❌ Lỗi';
+      $('bAI').textContent = '❌ Error';
       $('bAI').style.background = '#ef4444';
       setTimeout(() => { $('bAI').textContent = '🔬 AI Detect'; $('bAI').style.background = '#0ea5e9'; }, 3000);
     }
@@ -1155,8 +1135,8 @@ function bind() {
 
   function guessFacingLabel(label, index) {
     const s = (label || '').toLowerCase();
-    if (/back|rear|environment|sau|world/i.test(s)) return 'Cam sau';
-    if (/front|user|face|trước|selfie/i.test(s)) return 'Cam trước';
+    if (/back|rear|environment|sau|world/i.test(s)) return 'Rear cam';
+    if (/front|user|face|trước|selfie/i.test(s)) return 'Front cam';
     return label || (`Camera ${index + 1}`);
   }
 
@@ -1180,7 +1160,7 @@ function bind() {
     if (flip) {
       flip.hidden = devices.length < 2;
       flip.classList.toggle('on', S.mode === 'video' && !!S.stream);
-      flip.textContent = S.cam.facing === 'environment' ? '↻ Cam sau' : '↻ Cam trước';
+      flip.textContent = S.cam.facing === 'environment' ? '↻ Rear cam' : '↻ Front cam';
     }
   }
 
@@ -1223,7 +1203,7 @@ function bind() {
     saveCamPref();
     const v = $('v');
     v.srcObject = S.stream; v.muted = true;
-    // Mirror front camera for natural selfie view; keep rear unmirrored.
+    
     v.style.transform = S.cam.facing === 'user' ? 'scaleX(-1)' : '';
     await v.play();
     S.ready = true; S.mode = 'video'; S.frame = 0;
@@ -1233,7 +1213,7 @@ function bind() {
     );
     S.dbg.video = `camera · ${label}`;
     $('stt').textContent = (S.ai_on ? 'Camera + AI · ' : 'Camera · ') + label;
-    $('mode').textContent = S.cam.facing === 'environment' ? 'CAM SAU' : (S.cam.facing === 'user' ? 'CAM TRƯỚC' : 'CAMERA');
+    $('mode').textContent = S.cam.facing === 'environment' ? 'REAR CAM' : (S.cam.facing === 'user' ? 'FRONT CAM' : 'CAMERA');
     $('mode').className = 'chip';
     await refreshCamDevices();
     fillCamPick();
@@ -1243,14 +1223,14 @@ function bind() {
 
   const bCam = $('bCam');
   if (bCam && !webcamAvailable()) {
-    bCam.title = 'Webcam cần HTTPS hoặc localhost. Trên HTTP (VPS) hãy dùng Video hoặc panel Cameras.';
+    bCam.title = 'Webcam needs HTTPS or localhost. On HTTP (VPS) use Video or the Cameras panel.';
   }
 
   if (bCam) bCam.onclick = async () => {
     if (!webcamAvailable()) {
       sourceNotice(
-        'Webcam bị chặn trên HTTP',
-        'Trình duyệt chỉ cho phép camera trên HTTPS / localhost. Dùng nút Video, hoặc chọn camera trong panel Cameras (RTSP/USB server).',
+        'Webcam blocked on HTTP',
+        'Browsers only allow the camera on HTTPS / localhost. Use Video, or pick a camera in the Cameras panel (RTSP/USB server).',
         'NO WEBCAM'
       );
       if (window.EchoTabs) EchoTabs.show('cam');
@@ -1262,16 +1242,16 @@ function bind() {
         facingMode: S.cam.deviceId ? undefined : (S.cam.facing || (preferRearCam() ? 'environment' : 'user')),
       });
     } catch (e) {
-      // Fallback: retry without exact device (labels / permissions differ across browsers).
+      
       try {
         S.cam.deviceId = null;
         await startWebcam({ facingMode: preferRearCam() ? 'environment' : 'user' });
       } catch (e2) {
         const denied = e2 && (e2.name === 'NotAllowedError' || e2.name === 'PermissionDeniedError');
         const msg = denied
-          ? 'Bạn đã từ chối quyền camera — hãy cho phép trong trình duyệt rồi thử lại.'
-          : ('Lỗi webcam: ' + (e2.message || e2.name || e2));
-        sourceNotice(msg, 'Hoặc dùng Video / panel Cameras.', 'NO WEBCAM');
+          ? 'Camera permission denied — allow it in the browser and retry.'
+          : ('Webcam error: ' + (e2.message || e2.name || e2));
+        sourceNotice(msg, 'Or use Video / Cameras panel.', 'NO WEBCAM');
       }
     }
   };
@@ -1285,7 +1265,7 @@ function bind() {
       saveCamPref();
       try { await startWebcam({ deviceId: id }); }
       catch (e) {
-        sourceNotice('Không đổi được camera', e.message || String(e), 'NO WEBCAM');
+        sourceNotice('Could not switch camera', e.message || String(e), 'NO WEBCAM');
       }
     };
   }
@@ -1295,7 +1275,7 @@ function bind() {
     bCamFlip.onclick = async () => {
       if (!webcamAvailable()) return;
       const nextFacing = S.cam.facing === 'environment' ? 'user' : 'environment';
-      // Prefer switching by facingMode on phones; also try next listed device.
+      
       const devices = S.cam.devices || [];
       let nextId = null;
       if (devices.length > 1 && S.cam.deviceId) {
@@ -1313,9 +1293,9 @@ function bind() {
             S.cam.deviceId = nextId;
             await startWebcam({ deviceId: nextId });
             return;
-          } catch (e2) { /* fall through */ }
+          } catch (e2) {  }
         }
-        sourceNotice('Không đổi được camera', e.message || String(e), 'NO WEBCAM');
+        sourceNotice('Could not switch camera', e.message || String(e), 'NO WEBCAM');
       }
     };
   }
@@ -1332,7 +1312,7 @@ function bind() {
     const isImg = (f.type || '').startsWith('image/')
       || /\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name || '');
     if (isImg) {
-      // Still photo → canvas.captureStream so the AI loop can read frames like a camera.
+      
       try {
         const bmp = await createImageBitmap(f);
         const c = document.createElement('canvas');
@@ -1344,30 +1324,30 @@ function bind() {
         await v.play();
         S.ready = true; S.mode = 'video'; S.frame = 0;
         S.dbg.video = `${c.width}x${c.height}`;
-        $('stt').textContent = S.ai_on ? 'Ảnh + AI' : 'Ảnh (AI off)';
-        $('mode').textContent = 'ẢNH'; $('mode').className = 'chip';
+        $('stt').textContent = S.ai_on ? 'Image + AI' : 'Image (AI off)';
+        $('mode').textContent = 'IMAGE'; $('mode').className = 'chip';
       } catch (err) {
-        $('stt').textContent = 'Lỗi ảnh: ' + (err.message || err);
+        $('stt').textContent = 'Image error: ' + (err.message || err);
       }
       return;
     }
     S.url = URL.createObjectURL(f);
     v.src = S.url; v.muted = true; v.loop = false;
     v.onended = () => {
-      // One pass only — stop AI on last frame after the clip finishes.
+      
       S.ready = false;
-      $('stt').textContent = 'Hết video (đã chạy 1 lần)';
+      $('stt').textContent = 'Video ended (played once)';
       $('mode').textContent = 'XONG'; $('mode').className = 'chip';
     };
     v.onloadedmetadata = () => {
       v.play().then(() => {
         S.ready = true; S.mode = 'video'; S.frame = 0;
         S.dbg.video = `${v.videoWidth}x${v.videoHeight}`;
-        $('stt').textContent = S.ai_on ? 'Video + AI (1 lần)' : 'Video (AI off, 1 lần)';
+        $('stt').textContent = S.ai_on ? 'Video + AI (once)' : 'Video (AI off, once)';
         $('mode').textContent = 'VIDEO'; $('mode').className = 'chip';
-      }).catch(err => { $('stt').textContent = 'Lỗi play: ' + err.message; });
+      }).catch(err => { $('stt').textContent = 'Play error: ' + err.message; });
     };
-    v.onerror = () => { $('stt').textContent = 'Codec sai — chuyển .mp4 H.264'; };
+    v.onerror = () => { $('stt').textContent = 'Bad codec — use .mp4 H.264'; };
   };
 
   $('bSrv').onclick = () => {
@@ -1377,9 +1357,9 @@ function bind() {
     try { S.ws = new WebSocket($('wsurl').value); }
     catch (e) { $('stt').textContent = 'URL sai'; showIdle(); return; }
     S.ws.onopen = () => {
-      $('bSrv').textContent = 'Ngắt';
+      $('bSrv').textContent = 'Disconnect';
       $('bSrv').style.background = '#ef4444';
-      $('stt').textContent = 'Đã kết nối';
+      $('stt').textContent = 'Connected';
       $('mode').textContent = 'SERVER'; $('mode').className = 'chip';
     };
     S.ws.onclose = () => {
@@ -1388,10 +1368,10 @@ function bind() {
       $('bSrv').style.background = '#334155';
       if (S.mode === 'server') {
         showIdle();
-        $('stt').textContent = 'Mất kết nối';
+        $('stt').textContent = 'Disconnected';
       }
     };
-    S.ws.onerror = () => { $('stt').textContent = 'Lỗi Python'; };
+    S.ws.onerror = () => { $('stt').textContent = 'Python error'; };
     S.ws.onmessage = e => {
       S.sending = false;
       try {
@@ -1415,7 +1395,7 @@ function bind() {
   $('bRep').onclick = taoReport;
   $('bBen').onclick = toggleBench;
 
-  // MATLAB tools UI removed — keep quiet optional poll for Report if JSON exists.
+  
   S.mAuto = false;
   if ($('bMAuto')) {
     $('bMAuto').onclick = () => setMatlabAuto(!S.mAuto);
@@ -1429,7 +1409,7 @@ function bind() {
     S.mIQA = null; S.mFile = null;
     if (S.mTimer) { clearInterval(S.mTimer); S.mTimer = null; }
     procMatlabIQA(null);
-    setMatlabStatus('Đã xóa', '#94a3b8');
+    setMatlabStatus('Cleared', '#94a3b8');
   };
   if ($('jfile')) $('jfile').onchange = e => { if (e.target.files[0]) loadJSON(e.target.files[0]); };
 
@@ -1460,7 +1440,6 @@ function bind() {
   document.dispatchEvent(new CustomEvent('echo:dashboard', {detail: 'ready'}));
 }
 
-// ========== SELF-TEST ==========
 async function selfTest() {
   const kq = $('st');
   kq.classList.add('show');
@@ -1479,7 +1458,7 @@ async function selfTest() {
   const tests = [
     ['Three.js', () => S.lib],
     ['Scene 3D', () => S.three],
-    ['Người 3D', () => S.three && Human3D.info().ok],
+    ['3D worker', () => S.three && Human3D.info().ok],
     ['Model GLTF', () => S.three && Human3D.info().mode === 'gltf'],
     ['IQA warnings', () => warnOk],
     ['Canvas', () => $('ov').getContext('2d') !== null],
@@ -1488,7 +1467,7 @@ async function selfTest() {
     ['Vid button', () => typeof $('bVid').onclick === 'function'],
     ['Report button', () => typeof $('bRep').onclick === 'function'],
     ['Bench button', () => typeof $('bBen').onclick === 'function'],
-    ['Cảnh báo (còi/toast)', () => !!window.EchoAlerts],
+    ['Alerts (siren/toast)', () => !!window.EchoAlerts],
     ['Dashboard panels', () => !!$('panel-cam') && !!$('panel-ev-stats') && !!$('panel-ev-chart') && !!$('panel-ev-list') && !!$('panel-sys')],
     ['Backend', () => window.EchoBackend && EchoBackend.online ? true : null],
     ['MediaPipe', () => S.pose_ready],
@@ -1506,11 +1485,10 @@ async function selfTest() {
     } catch (e) { add(n, false); }
     await new Promise(r => setTimeout(r, 30));
   }
-  add(`TỔNG: ${pass}/${tests.length}`, pass === tests.length);
+  add(`TOTAL: ${pass}/${tests.length}`, pass === tests.length);
   $('stt').textContent = `Self-test: ${pass}/${tests.length}`;
 }
 
-// Bootstrap
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadStep);
 else loadStep();
 

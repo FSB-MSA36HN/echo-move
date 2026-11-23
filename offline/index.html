@@ -1,0 +1,3482 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ECHO MOVE v28.0 — Enterprise Edge AI, Signal Scopes & 3D Digital Twin</title>
+<style>
+  :root{
+    --bg:#090d13;--panel:#111722;--panel-2:#161e2c;--panel-3:#0c1119;--border:#232f40;
+    --text:#e6edf3;--text-dim:#8b98a8;--accent:#00d4aa;--accent-2:#3b9eff;
+    --warn:#ffb020;--err:#ff5c5c;--ok:#22c55e;--fire:#ff5500;--smoke:#9aa5b4;
+    --radius:10px;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:radial-gradient(1200px 700px at 18% -10%,#101d2b 0%,var(--bg) 60%);
+    color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    font-size:13px;min-height:100vh;padding:10px;
+  }
+
+  /* 3-Column Master Grid */
+  .app{
+    max-width:1680px;margin:0 auto;
+    display:grid;grid-template-columns:1.02fr 1.15fr 355px;gap:10px;
+    align-items:stretch;
+  }
+  @media(max-width:1360px){.app{grid-template-columns:1fr 1fr}.app aside{grid-column:1/-1}}
+  @media(max-width:880px){.app{grid-template-columns:1fr}}
+
+  .panel{
+    background:linear-gradient(180deg,var(--panel) 0%,#0e141d 100%);
+    border:1px solid var(--border);border-radius:var(--radius);padding:11px;
+    display:flex;flex-direction:column;gap:9px;
+    transition:border-color .25s,box-shadow .25s;
+  }
+  .panel.fire-border{
+    border-color:rgba(255,85,0,.85);
+    box-shadow:0 0 22px rgba(255,85,0,.28),inset 0 0 12px rgba(255,85,0,.08);
+  }
+  .panel.smoke-border{
+    border-color:rgba(255,176,32,.75);
+    box-shadow:0 0 18px rgba(255,176,32,.2),inset 0 0 10px rgba(255,176,32,.06);
+  }
+  .panel h2{
+    font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;
+    color:var(--text-dim);font-weight:700;
+    display:flex;align-items:center;justify-content:space-between;gap:6px;
+  }
+  .panel h2 .badges{display:flex;align-items:center;gap:5px}
+
+  .chip{
+    font-family:var(--mono);font-size:10.5px;padding:2px 7px;border-radius:5px;
+    border:1px solid var(--border);background:var(--panel-2);color:var(--text-dim);
+    font-weight:600;letter-spacing:.02em;text-transform:uppercase;
+  }
+  .chip.ok{color:var(--ok);border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.1)}
+  .chip.teal{color:var(--accent);border-color:rgba(0,212,170,.45);background:rgba(0,212,170,.1)}
+  .chip.warn{color:var(--warn);border-color:rgba(255,176,32,.45);background:rgba(255,176,32,.1)}
+  .chip.bad{color:var(--err);border-color:rgba(255,92,92,.45);background:rgba(255,92,92,.1)}
+  .chip.fire{color:#ff8844;border-color:rgba(255,85,0,.6);background:rgba(255,85,0,.16)}
+
+  .btn{
+    background:var(--panel-2);border:1px solid var(--border);color:var(--text);
+    padding:6px 9px;border-radius:7px;cursor:pointer;font-size:11.8px;font-weight:500;
+    display:inline-flex;align-items:center;justify-content:center;gap:4px;
+    transition:all .15s;white-space:nowrap;
+  }
+  .btn:hover:not(:disabled){border-color:var(--accent);background:#1c2738}
+  .btn:disabled{opacity:.42;cursor:not-allowed}
+  .btn.primary{background:#10b981;color:#031f17;border-color:#10b981;font-weight:700}
+  .btn.primary:hover:not(:disabled){background:#14d494}
+  .btn.fire{background:linear-gradient(135deg,#ff5500,#e62e00);color:#fff;border-color:#ff5500;font-weight:600}
+  .btn.fire:hover:not(:disabled){background:linear-gradient(135deg,#ff6a1f,#ff3b0a)}
+  .btn.active-mode{background:#1b283a;border-color:var(--accent);color:var(--accent);font-weight:700}
+
+  /* Left: Camera / Video Viewport */
+  .webcam-wrap{
+    position:relative;aspect-ratio:4/3;background:#05070b;
+    border:1px solid var(--border);border-radius:9px;overflow:hidden;
+  }
+  .webcam-wrap video{display:none}
+  .webcam-wrap canvas{width:100%;height:100%;display:block}
+  .webcam-wrap .cam-placeholder{
+    position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:8px;
+    background:radial-gradient(circle at 50% 45%,#0e1622 0%,#05070b 80%);
+    color:var(--text-dim);font-size:12.5px;text-align:center;padding:18px;
+  }
+  .webcam-wrap .cam-placeholder.hide{display:none}
+  .webcam-wrap.fire-active{border-color:#ff5500;box-shadow:0 0 18px rgba(255,85,0,.45)}
+  .webcam-wrap.smoke-active{border-color:#ffb020;box-shadow:0 0 16px rgba(255,176,32,.35)}
+  .webcam-wrap.drag-over{border-color:var(--accent);box-shadow:0 0 0 2px rgba(0,212,170,.4) inset}
+  .cam-icon{font-size:40px;opacity:.65}
+
+  .cam-btn-row{
+    display:flex;gap:5px;flex-wrap:wrap;align-items:center;
+  }
+
+  /* Video Stream & Camera Training Studio */
+  .video-studio{
+    background:var(--panel-2);border:1px solid var(--border);border-radius:9px;
+    padding:9px;display:flex;flex-direction:column;gap:8px;
+  }
+  .video-head{
+    display:flex;align-items:center;justify-content:space-between;gap:6px;
+    font-family:var(--mono);font-size:11px;color:var(--text-dim);
+  }
+  .video-name{
+    color:var(--accent-2);font-weight:600;overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap;max-width:230px;display:inline-flex;align-items:center;gap:5px;
+  }
+  .video-controls{
+    display:flex;align-items:center;gap:5px;flex-wrap:wrap;
+  }
+  .video-controls[hidden]{display:none}
+  .vid-btn{
+    background:#0d131c;border:1px solid var(--border);color:var(--text);
+    padding:4px 7px;border-radius:6px;font-family:var(--mono);font-size:10.8px;
+    cursor:pointer;transition:all .15s;
+  }
+  .vid-btn:hover{border-color:var(--accent);color:var(--accent)}
+  .vid-btn.active{background:rgba(0,212,170,.14);border-color:var(--accent);color:var(--accent);font-weight:600}
+  .video-seek{flex:1;min-width:80px;accent-color:var(--accent);cursor:pointer;height:4px}
+  .vid-select{
+    background:#0d131c;border:1px solid var(--border);color:var(--text);
+    padding:3px 6px;border-radius:6px;font-family:var(--mono);font-size:11px;width:auto;
+  }
+
+  .train-box{
+    background:#0b1018;border:1px dashed rgba(59,158,255,.35);border-radius:8px;
+    padding:8px;display:flex;flex-direction:column;gap:7px;
+  }
+  .train-title{
+    display:flex;align-items:center;justify-content:space-between;gap:4px;
+    font-size:10.5px;font-weight:700;color:#8ab4f8;text-transform:uppercase;letter-spacing:.04em;
+  }
+  .train-row{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+  .train-row select{
+    flex:1;min-width:145px;padding:5px 7px;font-size:11.5px;background:#121925;
+    border:1px solid var(--border);border-radius:6px;color:var(--text);
+  }
+  .train-stats{
+    display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;
+    font-family:var(--mono);font-size:10.3px;color:var(--text-dim);
+  }
+  .train-stats strong{color:var(--text);font-weight:700}
+
+  /* Detection Status Card */
+  .detect-card{
+    background:linear-gradient(180deg,#161e2b 0%,#111722 100%);
+    border:1.5px solid var(--border);border-radius:9px;
+    padding:10px 11px;display:flex;flex-direction:column;gap:8px;
+    transition:border-color .25s,box-shadow .25s;
+    margin-top:auto;
+  }
+  .detect-card.safe{border-color:rgba(34,197,94,.45)}
+  .detect-card.warn{border-color:rgba(255,176,32,.65);box-shadow:0 0 14px rgba(255,176,32,.18)}
+  .detect-card.danger{
+    border-color:rgba(255,85,0,.85);
+    box-shadow:0 0 18px rgba(255,85,0,.25);
+  }
+
+  .detect-title{
+    font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--text-dim);font-weight:700;display:flex;justify-content:space-between;align-items:center;
+  }
+  .detect-main{
+    font-family:var(--mono);font-size:16.5px;font-weight:800;
+    color:var(--text);text-align:center;padding:4px 0;letter-spacing:.03em;
+  }
+  .detect-main.safe{color:var(--ok)}
+  .detect-main.warn{color:var(--warn)}
+  .detect-main.danger{color:var(--fire)}
+
+  .detect-grid{
+    display:grid;grid-template-columns:1fr 1fr;gap:6px;font-family:var(--mono);font-size:11px;
+  }
+  .detect-item{
+    background:#090d14;border:1px solid rgba(35,47,64,.8);border-radius:6px;padding:6px 9px;
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  .detect-item .k{color:var(--text-dim)}
+  .detect-item .v{color:var(--text);font-weight:700}
+  .detect-item.fire .v.hot{color:var(--fire)}
+  .detect-item.smoke .v.hot{color:var(--warn)}
+
+  .posture-card{
+    background:var(--panel-2);border:1px solid var(--border);border-radius:8px;
+    padding:8px 10px;font-family:var(--mono);font-size:11px;
+    display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;
+  }
+  .posture-card[hidden]{display:none}
+  .posture-line{display:flex;justify-content:space-between;color:var(--text-dim)}
+  .posture-line strong{color:var(--text)}
+  .posture-line.ok strong{color:var(--ok)}
+  .posture-line.warn strong{color:var(--warn)}
+  .posture-line.err strong{color:var(--err)}
+
+  /* Center: 3D Viewport */
+  .viewport{
+    position:relative;aspect-ratio:4/3;background:#05070b;
+    border:1px solid var(--border);border-radius:9px;overflow:hidden;
+    cursor:grab;user-select:none;
+  }
+  .viewport:active{cursor:grabbing}
+  .viewport canvas{width:100%;height:100%;display:block;transition:filter .35s ease}
+  .viewport.fire-active{border-color:#ff5500;box-shadow:0 0 22px rgba(255,85,0,.35)}
+  .viewport.smoke-active{border-color:#ffb020;box-shadow:0 0 18px rgba(255,176,32,.25)}
+
+  body[data-scenario="motion-blur"] .viewport canvas{filter:blur(1.8px)}
+  body[data-scenario="overexposed"] .viewport canvas{filter:brightness(1.45) contrast(0.72) saturate(0.72)}
+  body[data-scenario="degradation"] .viewport canvas{filter:sepia(0.45) saturate(0.75) brightness(0.9)}
+  body[data-scenario="low-light"] .viewport canvas{filter:brightness(0.74) contrast(1.12)}
+
+  .overlay-top{
+    position:absolute;top:0;left:0;right:0;padding:8px;z-index:3;
+    display:flex;align-items:flex-start;justify-content:space-between;
+    font-family:var(--mono);font-size:10.5px;pointer-events:none;gap:6px;
+  }
+  .tag{
+    background:rgba(7,11,17,.82);border:1px solid var(--border);padding:2px 7px;
+    border-radius:5px;color:var(--text-dim);backdrop-filter:blur(4px);font-weight:600;
+  }
+  .tag.ok{color:var(--ok);border-color:rgba(34,197,94,.45)}
+  .tag.accent{color:var(--accent);border-color:rgba(0,212,170,.45)}
+  .tag.warn{color:var(--warn);border-color:rgba(255,176,32,.5)}
+  .tag.fire{color:#ff8844;border-color:rgba(255,85,0,.7);background:rgba(40,12,4,.85)}
+
+  .hud{
+    position:absolute;bottom:10px;left:10px;z-index:3;
+    background:rgba(8,12,18,.9);border:1px solid var(--border);border-radius:8px;
+    padding:8px 11px;font-family:var(--mono);font-size:11px;
+    backdrop-filter:blur(6px);pointer-events:none;
+    display:flex;flex-direction:column;gap:4px;min-width:175px;
+  }
+  .hud .line{display:flex;justify-content:space-between;gap:14px;color:var(--text-dim)}
+  .hud .line strong{color:var(--text);font-weight:700}
+  .hud .line.ok strong{color:var(--ok)}
+  .hud .line.warn strong{color:var(--warn)}
+  .hud .line.err strong{color:var(--err)}
+  .hud .line.fire strong{color:var(--fire)}
+
+  .loading-overlay{
+    position:absolute;inset:0;z-index:5;background:rgba(5,8,12,.92);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:10px;color:var(--text-dim);font-size:12px;
+  }
+  .loading-overlay.hide{display:none}
+  .spinner{
+    width:28px;height:28px;border-radius:50%;
+    border:3px solid #232f40;border-top-color:var(--accent);
+    animation:spin .8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .fire-overlay{
+    position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;
+    transition:opacity .3s;
+    background:radial-gradient(circle at 55% 75%,rgba(255,90,0,.32) 0%,rgba(255,40,0,.12) 40%,transparent 75%);
+  }
+  .fire-overlay.active{opacity:1}
+
+  /* Histogram & Camera Signal Waveform Section */
+  .signal-section{
+    background:var(--panel-2);border:1px solid var(--border);border-radius:9px;
+    padding:9px;display:flex;flex-direction:column;gap:8px;margin-top:auto;
+  }
+  .signal-header{
+    display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;
+  }
+  .signal-header .title{
+    font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--text-dim);font-weight:700;display:flex;align-items:center;gap:6px;
+  }
+  .signal-controls{display:flex;align-items:center;gap:5px}
+  .sig-pill{
+    background:#0c1119;border:1px solid var(--border);color:var(--text-dim);
+    font-family:var(--mono);font-size:10.5px;padding:3px 9px;border-radius:6px;
+    cursor:pointer;transition:all .15s;font-weight:600;
+  }
+  .sig-pill:hover{border-color:var(--accent);color:var(--text)}
+  .sig-pill.active{background:var(--accent);border-color:var(--accent);color:#04231d;font-weight:700}
+
+  .signal-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  @media(max-width:560px){.signal-grid{grid-template-columns:1fr}}
+
+  .signal-box{
+    background:#080c12;border:1px solid var(--border);border-radius:8px;
+    padding:7px 8px;display:flex;flex-direction:column;gap:5px;
+  }
+  .signal-box-head{
+    display:flex;align-items:center;justify-content:space-between;
+    font-family:var(--mono);font-size:10px;color:var(--text-dim);font-weight:600;
+  }
+  .signal-canvas-wrap{
+    position:relative;width:100%;height:118px;border-radius:5px;overflow:hidden;
+    background:#04070b;border:1px solid rgba(35,47,64,.7);
+  }
+  .signal-canvas-wrap canvas{width:100%;height:100%;display:block}
+  .signal-stats{
+    display:flex;justify-content:space-between;gap:4px;
+    font-family:var(--mono);font-size:10px;color:var(--text-dim);
+  }
+  .signal-stats span strong{color:var(--text);font-weight:700}
+
+  /* Right Aside Panel */
+  select{
+    background:var(--panel-2);border:1px solid var(--border);color:var(--text);
+    padding:7px 10px;border-radius:7px;font-size:12.5px;width:100%;
+  }
+  .scn-card{
+    background:var(--panel-2);border:1px solid var(--border);border-radius:8px;
+    padding:9px 10px;font-size:12px;display:flex;flex-direction:column;gap:3px;
+  }
+  .scn-card .title{font-weight:700;font-size:12.5px}
+  .scn-card .desc{color:var(--text-dim);font-family:var(--mono);font-size:11px}
+
+  .metrics{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .metric{
+    background:var(--panel-2);border:1px solid var(--border);border-radius:8px;
+    padding:8px 9px;font-family:var(--mono);
+  }
+  .metric .label{font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.04em}
+  .metric .value{font-size:14px;font-weight:700;margin-top:3px;color:var(--text)}
+  .metric .bar{height:3px;background:#0b1018;border-radius:2px;margin-top:6px;overflow:hidden}
+  .metric .bar>i{display:block;height:100%;background:var(--accent);transition:width .2s}
+  .metric.warn .value{color:var(--warn)}
+  .metric.err .value{color:var(--err)}
+  .metric.warn .bar>i{background:var(--warn)}
+  .metric.err .bar>i{background:var(--err)}
+
+  .logs{
+    font-family:var(--mono);font-size:10.8px;background:#070b11;border:1px solid var(--border);
+    border-radius:8px;padding:8px;flex:1;min-height:190px;max-height:360px;overflow-y:auto;
+    display:flex;flex-direction:column-reverse;gap:4px;line-height:1.4;
+  }
+  .logs .entry{color:var(--text-dim);white-space:pre-wrap;word-break:break-word}
+  .logs .entry.info{color:#93c5fd}
+  .logs .entry.ok{color:#86efac}
+  .logs .entry.warn{color:#fcd34d}
+  .logs .entry.err{color:#fca5a5}
+  .logs .entry.fire{color:#fb923c;font-weight:600}
+  .snap-link{
+    display:inline-block;margin-left:5px;padding:1px 5px;border-radius:4px;
+    background:rgba(59,158,255,.18);border:1px solid rgba(59,158,255,.45);
+    color:#93c5fd;font-size:10px;cursor:pointer;text-decoration:none;
+  }
+  .snap-link:hover{background:rgba(59,158,255,.32);color:#fff}
+
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+
+  /* Evidence Lightbox Modal */
+  .modal-backdrop{
+    position:fixed;inset:0;background:rgba(4,7,12,.84);backdrop-filter:blur(5px);
+    z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px;
+  }
+  .modal-backdrop[hidden]{display:none}
+  .modal-card{
+    background:var(--panel);border:1px solid var(--border);border-radius:12px;
+    max-width:560px;width:100%;padding:14px;display:flex;flex-direction:column;gap:10px;
+    box-shadow:0 20px 50px rgba(0,0,0,.7);
+  }
+  .modal-card img{width:100%;border-radius:8px;border:1px solid var(--border);display:block}
+  .modal-head{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px}
+  .modal-meta{font-family:var(--mono);font-size:11px;color:var(--text-dim);background:#090d14;padding:8px;border-radius:7px;border:1px solid var(--border)}
+
+  /* Bottom-Right Floating Toast Alert */
+  .toast-host{
+    position:fixed;bottom:14px;right:14px;
+    display:flex;flex-direction:column;gap:8px;z-index:999;max-width:360px;
+  }
+  .toast{
+    background:#121924;border:1px solid var(--border);color:var(--text);
+    padding:10px 14px;border-radius:8px;box-shadow:0 10px 28px rgba(0,0,0,.55);
+    animation:slideIn .2s ease-out;font-size:12px;font-weight:600;
+  }
+  .toast.err{border-color:rgba(255,92,92,.65);color:#ffb4b4}
+  .toast.warn{
+    border-color:rgba(255,176,32,.75);background:#1f190d;color:#fcd34d;
+    box-shadow:0 0 16px rgba(255,176,32,.22);
+  }
+  .toast.fire{
+    border-color:rgba(255,85,0,.85);background:#1f110a;color:#ff8844;
+    box-shadow:0 0 20px rgba(255,85,0,.3);
+  }
+  .toast.ok{border-color:rgba(34,197,94,.55);color:#86efac}
+  @keyframes slideIn{from{transform:translateX(16px);opacity:0}to{transform:none;opacity:1}}
+</style>
+</head>
+<body data-scenario="normal">
+<div class="app">
+
+  <!-- LEFT PANEL: CAMERA + AI DETECTION -->
+  <section class="panel" id="panel-left">
+    <h2>
+      <span>CAMERA + AI DETECTION</span>
+      <span class="badges">
+        <span class="chip" id="badge-input-mode">SCENARIO</span>
+        <span class="chip" id="cam-status">OFF</span>
+      </span>
+    </h2>
+
+    <div class="webcam-wrap" id="webcam-wrap">
+      <video id="video" playsinline muted></video>
+      <canvas id="webcam-canvas" width="640" height="480"></canvas>
+      <div class="cam-placeholder" id="cam-placeholder">
+        <div class="cam-icon">📷</div>
+        <div>Bấm <strong style="color:#10b981">Bật camera</strong>, <strong style="color:var(--accent-2)">Video mẫu</strong> hoặc <strong style="color:var(--text)">Thêm video</strong></div>
+        <div style="font-size:11px;color:#64748b">Hỗ trợ webcam trực tiếp, luồng mẫu Edge AI hoặc kéo-thả tệp video (.mp4, .webm)</div>
+      </div>
+    </div>
+    <input type="file" id="video-file-input" accept="video/*" hidden />
+    <input type="file" id="profile-file-input" accept=".json,application/json" hidden />
+
+    <div class="cam-btn-row">
+      <button class="btn primary" id="btn-cam-start">📷 Bật camera</button>
+      <button class="btn" id="btn-video-add">📁 Thêm video</button>
+      <button class="btn" id="btn-sample-video">🎬 Video mẫu</button>
+      <button class="btn" id="btn-cam-stop" disabled>⏹ Tắt</button>
+      <button class="btn fire" id="btn-fire-test">🔥 Test Fire</button>
+    </div>
+
+    <!-- VIDEO STREAM & CAMERA TRAINING STUDIO -->
+    <div class="video-studio" id="video-studio">
+      <div class="video-head">
+        <span class="video-name">🎬 <span id="vid-filename">edge_cam_sample_feed.mp4</span></span>
+        <span id="vid-stream-tag" style="font-weight:700;letter-spacing:.04em">READY</span>
+      </div>
+
+      <div class="video-controls" id="video-controls" hidden>
+        <button class="vid-btn active" id="btn-vid-play" title="Phát / Tạm dừng">⏸</button>
+        <input type="range" class="video-seek" id="video-seek" min="0" max="1000" value="0" />
+        <button class="vid-btn active" id="btn-vid-loop" title="Lặp lại">🔁</button>
+        <select class="vid-select" id="vid-speed" title="Tốc độ phát">
+          <option value="0.5">0.5x</option>
+          <option value="1" selected>1.0x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2.0x</option>
+        </select>
+      </div>
+
+      <div class="train-box">
+        <div class="train-title">
+          <span>🎓 HUẤN LUYỆN &amp; LƯU CẤU HÌNH CAMERA</span>
+          <div style="display:flex;align-items:center;gap:4px">
+            <span id="train-total-badge" style="font-family:var(--mono);font-size:10px;color:var(--accent)">0 MẪU</span>
+            <button class="vid-btn" id="btn-prof-export" title="Xuất cấu hình JSON cho Python/MATLAB">💾</button>
+            <button class="vid-btn" id="btn-prof-import" title="Nạp cấu hình JSON">📂</button>
+          </div>
+        </div>
+        <div class="train-row">
+          <select id="train-label" title="Chọn nhãn kịch bản thực tế">
+            <option value="normal">✅ Mẫu Bình thường (Baseline)</option>
+            <option value="fire">🔥 Mẫu Lửa (Fire Sample)</option>
+            <option value="smoke">💨 Mẫu Khói (Smoke Sample)</option>
+            <option value="low_light">🌙 Mẫu Ánh sáng kém</option>
+            <option value="high_noise">📡 Mẫu Nhiễu cao</option>
+            <option value="motion_blur">🏃 Mẫu Mờ chuyển động</option>
+          </select>
+          <button class="vid-btn" id="btn-train-step">➕ Học frame</button>
+          <button class="vid-btn" id="btn-train-auto">⚡ Auto học</button>
+          <button class="vid-btn" id="btn-train-reset" title="Khôi phục mặc định">↺</button>
+        </div>
+        <div class="train-stats">
+          <span>Lửa: <strong id="prof-fire">R&gt;165 (0.6%)</strong></span>
+          <span>Khói: <strong id="prof-smoke">S&lt;33% (9.0%)</strong></span>
+          <span>Sáng: <strong id="prof-exp">32–88%</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- DETECTION STATUS CARD -->
+    <div class="detect-card safe" id="detect-card">
+      <div class="detect-title">
+        <span>🎯 NHẬN DIỆN HIỆN TRƯỜNG</span>
+        <span id="detect-confidence">—</span>
+      </div>
+      <div class="detect-main safe" id="detect-main">✅ BÌNH THƯỜNG</div>
+      <div class="detect-grid">
+        <div class="detect-item fire"><span class="k">🔥 Lửa</span><span class="v" id="det-fire">Không</span></div>
+        <div class="detect-item smoke"><span class="k">💨 Khói</span><span class="v" id="det-smoke">Không</span></div>
+        <div class="detect-item"><span class="k">Ánh sáng</span><span class="v" id="det-light">85%</span></div>
+        <div class="detect-item"><span class="k">Nhiễu</span><span class="v" id="det-noise">2.1</span></div>
+      </div>
+    </div>
+
+    <div class="posture-card" id="posture-card" hidden>
+      <div class="posture-line"><span>Tư thế</span><strong id="posture-label">—</strong></div>
+      <div class="posture-line"><span>Ergonomics</span><strong id="ergo-score">—</strong></div>
+      <div class="posture-line"><span>Góc lưng</span><strong id="back-angle">—</strong></div>
+      <div class="posture-line"><span>Góc gối</span><strong id="knee-angle">—</strong></div>
+      <div class="posture-line"><span>Té ngã</span><strong id="fall-status">—</strong></div>
+      <div class="posture-line"><span>Độ tin cậy AI</span><strong id="pose-conf">—</strong></div>
+    </div>
+  </section>
+
+  <!-- CENTER PANEL: WORKER 3D + CẢNH BÁO TRỰC QUAN + SIGNAL SCOPES -->
+  <section class="panel" id="panel-center">
+    <h2>
+      <span>WORKER 3D + CẢNH BÁO TRỰC QUAN</span>
+      <span class="chip" id="chip-scene">SCENARIO</span>
+    </h2>
+
+    <div class="viewport" id="viewport">
+      <canvas id="scene"></canvas>
+      <div class="fire-overlay" id="fire-overlay"></div>
+      <div class="loading-overlay" id="loading-3d">
+        <div class="spinner"></div>
+        <span>Đang khởi tạo Three.js WebGL…</span>
+      </div>
+      <div class="overlay-top">
+        <div class="row" style="gap:5px">
+          <span class="tag" id="tag-fps">FPS: 60</span>
+          <span class="tag" id="tag-sync">SYNC: OFF</span>
+          <span class="tag ok" id="tag-worker">BG: READY</span>
+        </div>
+        <span class="tag accent" id="tag-scn">SCENARIO</span>
+      </div>
+      <div class="hud">
+        <div class="line ok" id="hud-line-status"><span>Trạng thái</span><strong id="hud-status">AN TOÀN</strong></div>
+        <div class="line ok" id="hud-line-danger"><span>Nguy hiểm</span><strong id="hud-danger">7%</strong></div>
+        <div class="line" id="hud-line-fire"><span>Lửa</span><strong id="hud-fire">Không</strong></div>
+        <div class="line" id="hud-line-smoke"><span>Khói</span><strong id="hud-smoke">Không</strong></div>
+      </div>
+    </div>
+
+    <div class="row">
+      <button class="btn" id="btn-cam-reset">🎥 Reset</button>
+      <button class="btn" id="btn-cam-orbit">🔄 Orbit</button>
+      <button class="btn" id="btn-pause">⏸ Pause</button>
+      <button class="btn active-mode" id="btn-audio-toggle" title="Bật/tắt còi báo động âm thanh">🔊 Còi: BẬT</button>
+      <button class="btn" id="btn-gpu-mode" title="Chuyển chế độ đồ họa Cao / Tiết kiệm nhiệt Mini-PC">⚡ GPU: CAO</button>
+      <button class="btn fire" id="btn-trigger-fire">🔥 Báo cháy</button>
+    </div>
+
+    <!-- HISTOGRAM & CAMERA SIGNAL WAVEFORM -->
+    <div class="signal-section">
+      <div class="signal-header">
+        <div class="title">
+          <span>HISTOGRAM &amp; SÓNG TÍN HIỆU CAMERA</span>
+          <span class="chip warn" id="sig-source-chip">SIM SIGNAL</span>
+        </div>
+        <div class="signal-controls">
+          <button class="sig-pill active" id="btn-wave-luma">Luma IRE</button>
+          <button class="sig-pill" id="btn-wave-parade">RGB Parade</button>
+        </div>
+      </div>
+
+      <div class="signal-grid">
+        <div class="signal-box">
+          <div class="signal-box-head">
+            <span>HISTOGRAM (0–255)</span>
+            <span>R/G/B/Y</span>
+          </div>
+          <div class="signal-canvas-wrap">
+            <canvas id="hist-canvas" width="320" height="120"></canvas>
+          </div>
+          <div class="signal-stats">
+            <span>TB: <strong id="hist-mean">—</strong></span>
+            <span>Lệch: <strong id="hist-std">—</strong></span>
+            <span>Clip: <strong id="hist-clip">—</strong></span>
+          </div>
+        </div>
+
+        <div class="signal-box">
+          <div class="signal-box-head">
+            <span id="wave-title">SÓNG (LUMA)</span>
+            <span style="color:var(--accent)">0–100 IRE</span>
+          </div>
+          <div class="signal-canvas-wrap">
+            <canvas id="wave-canvas" width="320" height="120"></canvas>
+          </div>
+          <div class="signal-stats">
+            <span>Đỉnh: <strong id="wave-peak">—</strong></span>
+            <span>Đáy: <strong id="wave-floor">—</strong></span>
+            <span>SNR: <strong id="wave-snr">—</strong></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT PANEL: CONTROLS, IQA METRICS & EVENT LOG -->
+  <aside class="panel">
+    <h2>CHẾ ĐỘ</h2>
+    <div class="row">
+      <button class="btn" id="btn-mode-live" style="flex:1">LIVE AI</button>
+      <button class="btn active-mode" id="btn-mode-scn" style="flex:1">SCENARIO</button>
+    </div>
+
+    <h2>KỊCH BẢN THAM CHIẾU</h2>
+    <select id="scn-select"></select>
+    <div class="scn-card" id="scn-card">
+      <div class="title" id="scn-title">✅ Bình thường</div>
+      <div class="desc" id="scn-desc">3 keyframes · 20.0s</div>
+    </div>
+
+    <h2>IQA METRICS</h2>
+    <div class="metrics">
+      <div class="metric" data-k="piqe_fast"><div class="label">PIQE FAST</div><div class="value">—</div><div class="bar"><i></i></div></div>
+      <div class="metric" data-k="piqe_full"><div class="label">PIQE FULL</div><div class="value">—</div><div class="bar"><i></i></div></div>
+      <div class="metric" data-k="blur"><div class="label">BLUR</div><div class="value">—</div><div class="bar"><i></i></div></div>
+      <div class="metric" data-k="noise"><div class="label">NOISE</div><div class="value">—</div><div class="bar"><i></i></div></div>
+      <div class="metric" data-k="contrast"><div class="label">CONTRAST</div><div class="value">—</div><div class="bar"><i></i></div></div>
+      <div class="metric" data-k="exposure"><div class="label">EXPOSURE</div><div class="value">—</div><div class="bar"><i></i></div></div>
+    </div>
+
+    <h2>
+      <span>LOG SỰ KIỆN <span id="log-count" style="font-family:var(--mono);color:var(--text-dim)">0</span></span>
+      <button class="vid-btn" id="btn-telemetry-json" title="Sao chép gói tin Telemetry JSON (Python / SCADA Bridge)">📡 JSON</button>
+    </h2>
+    <div class="logs" id="logs"></div>
+  </aside>
+</div>
+
+<!-- EVIDENCE SNAPSHOT MODAL -->
+<div class="modal-backdrop" id="evidence-modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <span id="modal-title">📷 BẰNG CHỨNG SỰ CỐ HIỆN TRƯỜNG</span>
+      <button class="vid-btn" id="btn-modal-close">✕ Đóng</button>
+    </div>
+    <img id="modal-img" alt="Incident Snapshot" />
+    <div class="modal-meta" id="modal-meta">—</div>
+    <div class="row" style="justify-content:flex-end">
+      <a class="btn primary" id="btn-modal-download" download="echo_move_incident.jpg">⬇ Tải ảnh biên bản (.JPG)</a>
+    </div>
+  </div>
+</div>
+
+<div class="toast-host" id="toast-host"></div>
+
+<!-- MediaPipe Pose -->
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+
+<script type="module">
+/* ============================================================
+   UTILITIES & TOAST
+   ============================================================ */
+const $ = (s,r=document)=>r.querySelector(s);
+const clamp = (v,a,b)=>Math.min(b,Math.max(a,v));
+
+const toast = (msg,kind="")=>{
+  const host=$("#toast-host");
+  if(kind==="fire" || kind==="warn"){
+    for(const old of host.querySelectorAll(`.toast.${kind}`)) old.remove();
+  }
+  const el=document.createElement("div");
+  el.className="toast "+kind;
+  el.textContent=msg;
+  host.appendChild(el);
+  setTimeout(()=>el.remove(),4500);
+};
+
+/* ============================================================
+   WEB AUDIO API ACOUSTIC ALARM (OFFLINE SYNTHESIZER)
+   ============================================================ */
+const SoundAlarm = (() => {
+  let ctx = null;
+  let lastTrigger = 0;
+
+  function unlock() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) ctx = new AC();
+    }
+    if (ctx && ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+    }
+  }
+
+  function playAlert(type = "danger") {
+    if (!State.audioEnabled) return;
+    const now = performance.now();
+    if (now - lastTrigger < 1400) return;
+    lastTrigger = now;
+    unlock();
+    if (!ctx) return;
+
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    if (type === "danger") {
+      // Dual-tone industrial emergency siren (880Hz <-> 660Hz)
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(880, t0);
+      osc.frequency.setValueAtTime(660, t0 + 0.18);
+      osc.frequency.setValueAtTime(880, t0 + 0.36);
+      osc.frequency.setValueAtTime(660, t0 + 0.54);
+      gain.gain.setValueAtTime(0.001, t0);
+      gain.gain.exponentialRampToValueAtTime(0.14, t0 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.72);
+      osc.start(t0);
+      osc.stop(t0 + 0.74);
+    } else {
+      // Soft warning chime (520Hz -> 440Hz)
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(520, t0);
+      osc.frequency.setValueAtTime(440, t0 + 0.16);
+      gain.gain.setValueAtTime(0.001, t0);
+      gain.gain.exponentialRampToValueAtTime(0.11, t0 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.38);
+      osc.start(t0);
+      osc.stop(t0 + 0.40);
+    }
+  }
+
+  return { unlock, playAlert };
+})();
+
+/* ============================================================
+   PERSISTENT CALIBRATION PROFILE (LOCALSTORAGE + JSON)
+   ============================================================ */
+const STORAGE_KEY = "echo_move_profile_v28";
+
+const DEFAULT_PROFILE = {
+  // Upgraded for Video 1 (localized flame with white-hot core + orange rim) & anti-orange-vest
+  fireRedMin: 165,
+  fireRG: 1.22,
+  fireRB: 1.45,
+  fireSatMin: 0.42,
+  fireValMin: 0.52,
+  fireRatioMin: 0.006, // 0.6% min with flicker/white-core validation
+  // Upgraded for Video 4 (sunlit white/cream billowing smoke plume)
+  smokeSatMax: 0.33,
+  smokeValMin: 0.28,
+  smokeValMax: 0.99,
+  smokeRatioMin: 0.09,
+  expLowMax: 0.26,
+  expHighMin: 0.90,
+  noiseHighMin: 8.0,
+  blurLowMax: 100,
+  normalExpMin: 0.32,
+  normalExpMax: 0.88,
+  normalNoiseMax: 6.0,
+  normalContrastMin: 42,
+  normalBlurMin: 115
+};
+
+function loadSavedProfile() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_PROFILE };
+    const parsed = JSON.parse(raw);
+    return { ...DEFAULT_PROFILE, ...parsed };
+  } catch {
+    return { ...DEFAULT_PROFILE };
+  }
+}
+
+function saveProfileToStorage(profile) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+  } catch {}
+}
+
+/* ============================================================
+   KNOWLEDGE BASE — 10 SCENARIOS (INCLUDING ERGONOMIC STOOP)
+   ============================================================ */
+const SCENARIO_KNOWLEDGE = {
+  normal: {
+    name: "Bình thường", icon: "✅", level: "safe",
+    test: m => {
+      const p = State.profile;
+      return m.exposure >= p.normalExpMin && m.exposure <= p.normalExpMax &&
+             m.noise < p.normalNoiseMax && m.contrast > p.normalContrastMin && m.blur > p.normalBlurMin;
+    },
+    priority: 1
+  },
+  low_light: {
+    name: "Ánh sáng kém", icon: "🌙", level: "warn",
+    test: m => m.exposure < State.profile.expLowMax && m.exposure !== null,
+    priority: 5
+  },
+  high_noise: {
+    name: "Nhiễu cao", icon: "📡", level: "warn",
+    test: m => m.noise > State.profile.noiseHighMin && m.noise !== null,
+    priority: 6
+  },
+  motion_blur: {
+    name: "Mờ do chuyển động", icon: "🏃", level: "warn",
+    test: m => m.blur < State.profile.blurLowMax && m.blur !== null && m.exposure > 0.3,
+    priority: 5
+  },
+  overexposed: {
+    name: "Cháy sáng", icon: "☀️", level: "warn",
+    test: m => m.exposure > State.profile.expHighMin && m.exposure !== null,
+    priority: 6
+  },
+  degradation: {
+    name: "Xuống cấp", icon: "📉", level: "warn",
+    test: (m, trend) => trend && trend.declining && m.piqe_fast > 40,
+    priority: 7
+  },
+  recovery: {
+    name: "Phục hồi", icon: "📈", level: "safe",
+    test: (m, trend) => trend && trend.recovering,
+    priority: 2
+  },
+  ergonomic_hazard: {
+    name: "Cảnh báo tư thế (Stoop)", icon: "⚠️", level: "warn",
+    test: (m, trend, extras) => extras && extras.stoop && !extras.fire && !extras.fall,
+    priority: 8
+  },
+  smoke: {
+    name: "Cảnh báo khói", icon: "💨", level: "warn",
+    test: (m, trend, extras) => extras && extras.smoke && !extras.fire,
+    priority: 9
+  },
+  emergency: {
+    name: "KHẨN CẤP", icon: "🚨", level: "danger",
+    test: (m, trend, extras) => extras && (extras.fire || extras.fall),
+    priority: 10
+  }
+};
+
+/* ============================================================
+   STATE
+   ============================================================ */
+const State = {
+  mode: "scenario", // "scenario" | "live" | "video" | "sample"
+  currentScn: null,
+  time: 0, playing: true, speed: 1, loop: true,
+  people: 1, progress: 0,
+  metrics: {piqe_fast:null,piqe_full:null,blur:null,noise:null,contrast:null,exposure:null},
+  metricsHistory: [],
+  camReady: false, videoReady: false, sampleReady: false,
+  sampleStartTime: 0, sampleRafId: null,
+  videoUrl: null, videoName: "edge_cam_sample_feed.mp4", videoLoop: true, videoRafId: null,
+  sendingPose: false,
+  poseInstance: null, camInstance: null,
+  lastPose: null, lastNoseY: null, lastNoseTime: 0,
+  nightBoostActive: false,
+  smoothedYaw: 0, smoothedBend: 0,
+  analysis: null,
+  autoOrbit: false,
+  paused: false,
+  audioEnabled: true,
+  gpuEcoMode: false,
+  detected: null,
+  fireDetected: false,
+  smokeDetected: false,
+  manualFireTest: false,
+  fireHistory: [],
+  smokeHistory: [],
+  prevSmokeGray: null,
+  lastFireRatio: 0,
+  lastSmokeRatio: 0,
+  fireBox: null,
+  smokeBox: null,
+  lastFireCheck: 0,
+  lastClassCheck: 0,
+  lastFallAlertTime: 0,
+  lastStoopAlertTime: 0,
+  waveMode: "luma",
+  lastSignalDraw: 0,
+  lastWaveStats: { peak: 0, floor: 0, snr: 0 },
+  profile: loadSavedProfile(),
+  autoTrain: false,
+  lastTrainTick: 0,
+  trainCounts: { normal: 0, fire: 0, smoke: 0, low_light: 0, high_noise: 0, motion_blur: 0 },
+  snapshots: []
+};
+
+/* ===== LOGGER & INCIDENT EVIDENCE CAPTURE ===== */
+const Log = (()=>{
+  const el=$("#logs"), counter=$("#log-count");
+  let count=0;
+  const add=(level,msg,snapId=null)=>{
+    count++; counter.textContent=count;
+    const entry=document.createElement("div");
+    entry.className="entry "+level;
+    const textSpan=document.createElement("span");
+    textSpan.textContent=`[${new Date().toLocaleTimeString()}] ${msg}`;
+    entry.appendChild(textSpan);
+
+    if(snapId !== null){
+      const btn=document.createElement("button");
+      btn.type="button";
+      btn.className="snap-link";
+      btn.textContent="📷 Ảnh sự cố";
+      btn.addEventListener("click",()=>openSnapshotModal(snapId));
+      entry.appendChild(btn);
+    }
+
+    el.appendChild(entry);
+    while(el.children.length>250) el.firstElementChild.remove();
+  };
+  return {
+    add,
+    info:(m,s=null)=>add("info",m,s),
+    ok:(m,s=null)=>add("ok",m,s),
+    warn:(m,s=null)=>add("warn",m,s),
+    err:(m,s=null)=>add("err",m,s),
+    fire:(m,s=null)=>add("fire",m,s)
+  };
+})();
+
+function captureIncidentSnapshot(title, detail){
+  try{
+    const wc=$("#webcam-canvas");
+    if(!wc) return null;
+    const dataUrl = wc.toDataURL("image/jpeg", 0.78);
+    const id = State.snapshots.length;
+    const m = State.metrics;
+    const meta = `Thời gian: ${new Date().toLocaleString()} | Nguồn: ${State.mode.toUpperCase()} (${State.videoName})\nSự kiện: ${title} — ${detail}\nIQA: PIQE=${m.piqe_fast?.toFixed(1)??"—"} | Exposure=${m.exposure?.toFixed(2)??"—"} | Noise=${m.noise?.toFixed(1)??"—"} | SNR=${State.lastWaveStats.snr.toFixed(1)}dB`;
+    State.snapshots.push({ id, title, dataUrl, meta });
+    if(State.snapshots.length > 20) State.snapshots[State.snapshots.length - 21] = null;
+    return id;
+  }catch{
+    return null;
+  }
+}
+
+function openSnapshotModal(id){
+  const item = State.snapshots[id];
+  if(!item) return;
+  $("#modal-title").textContent = `📷 BẰNG CHỨNG: ${item.title}`;
+  $("#modal-img").src = item.dataUrl;
+  $("#modal-meta").textContent = item.meta;
+  $("#btn-modal-download").href = item.dataUrl;
+  $("#btn-modal-download").download = `echo_move_${item.title.toLowerCase().replace(/[^a-z0-9]+/g,"_")}_${id}.jpg`;
+  $("#evidence-modal").hidden = false;
+}
+
+/* ============================================================
+   BACKGROUND WEB WORKER HEARTBEAT (ANTI-THROTTLING)
+   ============================================================ */
+function initBackgroundWorker(){
+  try{
+    const workerCode = `
+      let timer = null;
+      self.onmessage = (e) => {
+        if (e.data === 'start' && !timer) {
+          timer = setInterval(() => self.postMessage('tick'), 120);
+        } else if (e.data === 'stop' && timer) {
+          clearInterval(timer);
+          timer = null;
+        }
+      };
+    `;
+    const blob = new Blob([workerCode], { type: "application/javascript" });
+    const worker = new Worker(URL.createObjectURL(blob));
+    worker.onmessage = () => {
+      if (document.hidden && !State.paused && (State.mode === "video" || State.mode === "sample" || State.mode === "live")) {
+        const wc = $("#webcam-canvas");
+        const video = $("#video");
+        if (State.mode === "video" && video && video.readyState >= 2 && !video.paused) {
+          const ctx = wc.getContext("2d");
+          ctx.drawImage(video, 0, 0, wc.width, wc.height);
+          processRawFrame(wc);
+        } else if (State.mode === "sample" && State.sampleReady) {
+          const ctx = wc.getContext("2d");
+          const elapsed = ((performance.now() - State.sampleStartTime) / 1000) % 15.0;
+          drawEdgeSampleFrame(ctx, wc.width, wc.height, elapsed, performance.now());
+          processRawFrame(wc);
+        }
+      }
+    };
+    worker.postMessage("start");
+    document.addEventListener("visibilitychange", () => {
+      const tag = $("#tag-worker");
+      if (document.hidden) {
+        tag.textContent = "BG: ACTIVE";
+        tag.className = "tag warn";
+      } else {
+        tag.textContent = "BG: READY";
+        tag.className = "tag ok";
+      }
+    });
+  } catch {}
+}
+
+/* ============================================================
+   SCENARIO CATALOG
+   ============================================================ */
+const SCENARIOS = [
+  {id:"normal",name:"✅ Bình thường",duration:20000,loop:true,
+    visual:{bg:0x0a1828,fogNear:20,fogFar:60,ambient:.55,hemiSky:0x8ab4ff,hemiInt:.55,dirColor:0xfff5e0,dirInt:1.3,workerColor:0x3b9eff,cssClass:"normal"},
+    keyframes:[{t:0,people:1,metrics:{piqe_fast:12,piqe_full:15,blur:280,noise:2.1,contrast:78,exposure:.85}},{t:10000,people:1,metrics:{piqe_fast:13,piqe_full:16,blur:285,noise:2.0,contrast:79,exposure:.86}},{t:20000,people:1,metrics:{piqe_fast:12,piqe_full:15,blur:280,noise:2.1,contrast:78,exposure:.85}}]},
+  {id:"low-light",name:"🌙 Ánh sáng kém",duration:20000,loop:true,
+    visual:{bg:0x050810,fogNear:3,fogFar:15,ambient:.08,hemiSky:0x2a4a80,hemiInt:.15,dirColor:0x4466aa,dirInt:.12,workerColor:0x224488,particles:"fireflies",cssClass:"low-light"},
+    keyframes:[{t:0,people:1,metrics:{piqe_fast:45,piqe_full:52,blur:180,noise:8.5,contrast:32,exposure:.28}},{t:10000,people:2,metrics:{piqe_fast:48,piqe_full:55,blur:170,noise:9.1,contrast:30,exposure:.25}},{t:20000,people:1,metrics:{piqe_fast:45,piqe_full:52,blur:180,noise:8.5,contrast:32,exposure:.28}}]},
+  {id:"high-noise",name:"📡 Nhiễu cao",duration:20000,loop:true,
+    visual:{bg:0x0a0f14,fogNear:8,fogFar:25,ambient:.35,hemiSky:0x666666,hemiInt:.35,dirColor:0xdddddd,dirInt:1,dirFlicker:true,workerColor:0x888888,particles:"noise",cssClass:"high-noise"},
+    keyframes:[{t:0,people:2,metrics:{piqe_fast:25,piqe_full:30,blur:240,noise:3,contrast:65,exposure:.75}},{t:10000,people:4,metrics:{piqe_fast:68,piqe_full:78,blur:195,noise:14,contrast:45,exposure:.68}},{t:20000,people:2,metrics:{piqe_fast:25,piqe_full:30,blur:240,noise:3,contrast:65,exposure:.75}}]},
+  {id:"motion-blur",name:"🏃 Motion blur",duration:16000,loop:true,
+    visual:{bg:0x0a1828,fogNear:15,fogFar:50,ambient:.5,hemiSky:0x8ab4ff,hemiInt:.5,dirColor:0xfff5e0,dirInt:1,workerColor:0x3b9eff,animSpeed:2.2,cssClass:"motion-blur"},
+    keyframes:[{t:0,people:1,metrics:{piqe_fast:15,piqe_full:18,blur:280,noise:2.2,contrast:75,exposure:.84}},{t:8000,people:4,metrics:{piqe_fast:65,piqe_full:72,blur:45,noise:2.8,contrast:55,exposure:.8}},{t:16000,people:1,metrics:{piqe_fast:15,piqe_full:18,blur:280,noise:2.2,contrast:75,exposure:.84}}]},
+  {id:"overexposed",name:"☀️ Cháy sáng",duration:14000,loop:true,
+    visual:{bg:0xf5f5f5,fogNear:60,fogFar:200,ambient:2,hemiSky:0xffffff,hemiInt:1.6,dirColor:0xffffff,dirInt:2.8,workerColor:0xeeeeee,cssClass:"overexposed"},
+    keyframes:[{t:0,people:2,metrics:{piqe_fast:18,piqe_full:22,blur:260,noise:2.5,contrast:70,exposure:.8}},{t:7000,people:2,metrics:{piqe_fast:62,piqe_full:70,blur:210,noise:3.2,contrast:38,exposure:1}},{t:14000,people:2,metrics:{piqe_fast:18,piqe_full:22,blur:260,noise:2.5,contrast:70,exposure:.8}}]},
+  {id:"degradation",name:"📉 Xuống cấp",duration:30000,loop:false,
+    visual:{bg:0x1a1510,fogNear:5,fogFar:20,ambient:.3,hemiSky:0x996633,hemiInt:.3,dirColor:0xaa8866,dirInt:.7,workerColorFrom:0x3b9eff,workerColorTo:0x553322,particles:"dust",brokenParts:true,progress:true,cssClass:"degradation"},
+    keyframes:[{t:0,people:2,metrics:{piqe_fast:10,piqe_full:12,blur:300,noise:1.8,contrast:82,exposure:.88}},{t:15000,people:4,metrics:{piqe_fast:50,piqe_full:58,blur:160,noise:6.5,contrast:50,exposure:.65}},{t:30000,people:6,metrics:{piqe_fast:85,piqe_full:92,blur:60,noise:15,contrast:25,exposure:.42}}]},
+  {id:"recovery",name:"📈 Phục hồi",duration:24000,loop:false,
+    visual:{bg:0x1a1510,fogNear:5,fogFar:20,ambient:.3,hemiSky:0x996633,hemiInt:.3,dirColor:0xaa8866,dirInt:.7,workerColorFrom:0x553322,workerColorTo:0x3b9eff,particles:"dust",brokenParts:true,progress:true,cssClass:"recovery"},
+    keyframes:[{t:0,people:5,metrics:{piqe_fast:78,piqe_full:85,blur:100,noise:13,contrast:32,exposure:.45}},{t:12000,people:3,metrics:{piqe_fast:35,piqe_full:40,blur:210,noise:4,contrast:65,exposure:.75}},{t:24000,people:1,metrics:{piqe_fast:12,piqe_full:15,blur:285,noise:2,contrast:80,exposure:.87}}]},
+  {id:"emergency",name:"🚨 Khẩn cấp",duration:15000,loop:true,
+    visual:{bg:0x1f0a06,fogNear:10,fogFar:32,ambient:.42,hemiSky:0xff5522,hemiInt:.42,dirColor:0xff6633,dirInt:.75,strobe:false,workerColor:0x3b9eff,particles:"sparks",shake:true,cssClass:"emergency"},
+    keyframes:[{t:0,people:1,metrics:{piqe_fast:48,piqe_full:54,blur:350,noise:1.2,contrast:44,exposure:.22}},{t:7500,people:1,metrics:{piqe_fast:52,piqe_full:58,blur:370,noise:0.8,contrast:42,exposure:.17}},{t:15000,people:1,metrics:{piqe_fast:48,piqe_full:54,blur:350,noise:1.2,contrast:44,exposure:.22}}]}
+];
+
+State.currentScn = SCENARIOS[0];
+
+/* ============================================================
+   THREE.JS ENGINE
+   ============================================================ */
+let THREE, renderer, scene, camera;
+let workerGroup, workers=[];
+let ambientLight, hemiLight, dirLight;
+let beacon, beaconMat, beaconLight;
+let fireGroup, fireParticles, fireLight;
+let smokeGroup, smokeParticles;
+let particleSystem=null, currentParticleType=null;
+let currentCssClass="";
+let needsResize=true, lastT=performance.now();
+let frameCount=0, lastFpsTime=0;
+
+const canvas = $("#scene");
+const viewport = $("#viewport");
+const loading3D = $("#loading-3d");
+
+const orbit={theta:0.55,phi:1.12,radius:11.5};
+const target={x:0,y:1.4,z:0};
+
+function hasWebGL(){
+  try{const c=document.createElement("canvas");return !!(c.getContext("webgl2")||c.getContext("webgl"));}catch{return false;}
+}
+
+/* ===== BOOT ===== */
+(async()=>{
+  Log.info("ECHO MOVE v28.0 khởi động — Tích hợp toàn diện AI Biên, 3D Twin & Bằng chứng Sự cố.");
+  initBackgroundWorker();
+  
+  if(!hasWebGL()){
+    loading3D.innerHTML='<span style="color:#ff5c5c">⚠ WebGL không khả dụng</span>';
+    return;
+  }
+  
+  try{
+    THREE = await import("https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js");
+    initThree();
+    initUI();
+    startScenario(SCENARIOS[0]);
+    loading3D.classList.add("hide");
+    requestAnimationFrame(loop);
+    Log.ok(`3D WebGL ready (Three r${THREE.REVISION}).`);
+  }catch(e){
+    Log.err("Three fail: "+e.message);
+    loading3D.innerHTML=`<span style="color:#ff5c5c">⚠ ${e.message}</span>`;
+    return;
+  }
+  
+  if(typeof Pose !== "undefined"){
+    Log.ok("MediaPipe Pose ready (33 3D Landmarks).");
+  }else{
+    Log.warn("MediaPipe không tải được — chạy chế độ fallback.");
+  }
+})();
+
+/* ===== INIT THREE ===== */
+function initThree(){
+  const cw=viewport.clientWidth||640, ch=viewport.clientHeight||480;
+  renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:"high-performance"});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.setSize(cw,ch,false);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x0a1828);
+  scene.fog=new THREE.Fog(0x0a1828,20,60);
+
+  camera=new THREE.PerspectiveCamera(50,cw/ch,0.1,300);
+
+  ambientLight=new THREE.AmbientLight(0xffffff,0.55);scene.add(ambientLight);
+  hemiLight=new THREE.HemisphereLight(0x8ab4ff,0x1a2230,0.55);scene.add(hemiLight);
+
+  dirLight=new THREE.DirectionalLight(0xfff5e0,1.3);
+  dirLight.position.set(10,18,8);
+  dirLight.castShadow=true;
+  dirLight.shadow.mapSize.width=2048;
+  dirLight.shadow.mapSize.height=2048;
+  const sc=dirLight.shadow.camera;
+  sc.left=-18;sc.right=18;sc.top=18;sc.bottom=-18;sc.near=.5;sc.far=50;
+  dirLight.shadow.bias=-.0005;
+  scene.add(dirLight);
+
+  buildEnv();
+  buildFireSystem();
+  buildSmokeSystem();
+  workerGroup=new THREE.Group();scene.add(workerGroup);
+  new ResizeObserver(()=>needsResize=true).observe(viewport);
+  window.addEventListener("resize",()=>needsResize=true);
+  setupOrbit();
+}
+
+function setGpuEcoMode(eco){
+  State.gpuEcoMode = eco;
+  if(renderer){
+    renderer.setPixelRatio(eco ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = !eco;
+    needsResize = true;
+  }
+  const btn = $("#btn-gpu-mode");
+  btn.textContent = eco ? "🌿 GPU: TIẾT KIỆM" : "⚡ GPU: CAO";
+  btn.classList.toggle("active-mode", eco);
+  Log.info(eco ? "Đã bật chế độ Tiết kiệm GPU/Nhiệt (Mini-PC 24/7)." : "Đã bật chế độ Đồ họa Cao (60 FPS + Bóng đổ mềm).");
+}
+
+function buildEnv(){
+  const floor=new THREE.Mesh(
+    new THREE.PlaneGeometry(80,80),
+    new THREE.MeshStandardMaterial({color:0x1a2530,roughness:.92})
+  );
+  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+
+  const grid=new THREE.GridHelper(80,80,0x2a3a4a,0x1a2430);
+  grid.position.y=.01;grid.material.transparent=true;grid.material.opacity=.35;scene.add(grid);
+
+  const ring=new THREE.Mesh(
+    new THREE.RingGeometry(5,5.35,64),
+    new THREE.MeshBasicMaterial({color:0xffcc00,side:THREE.DoubleSide,transparent:true,opacity:.55})
+  );
+  ring.rotation.x=-Math.PI/2;ring.position.y=.02;scene.add(ring);
+
+  const stripeMat=new THREE.MeshStandardMaterial({color:0xffcc00,roughness:.6,emissive:0x332200,emissiveIntensity:.3});
+  for(let i=0;i<8;i++){
+    const a=(i/8)*Math.PI*2;
+    const s=new THREE.Mesh(new THREE.BoxGeometry(.9,.02,.18),stripeMat);
+    s.position.set(Math.cos(a)*5.55,.02,Math.sin(a)*5.55);
+    s.rotation.y=a+Math.PI/2;scene.add(s);
+  }
+
+  const colMat=new THREE.MeshStandardMaterial({color:0x2a3340,roughness:.7,metalness:.5});
+  for(const [x,z] of [[-14,-10],[-14,10],[14,-10],[14,10]]){
+    const c=new THREE.Mesh(new THREE.BoxGeometry(.8,12,.8),colMat);
+    c.position.set(x,6,z);c.castShadow=true;scene.add(c);
+  }
+
+  const crateMat=new THREE.MeshStandardMaterial({color:0x4a3520,roughness:.9});
+  for(const [x,z,size] of [[-10,-8,2],[10,-8,2.4],[-9,7,1.4],[9,7,1.4]]){
+    const crate=new THREE.Mesh(new THREE.BoxGeometry(size,size,size),crateMat);
+    crate.position.set(x,size/2,z);crate.castShadow=true;crate.receiveShadow=true;scene.add(crate);
+  }
+
+  const bpMat=new THREE.MeshStandardMaterial({color:0x2a3340,roughness:.6,metalness:.7});
+  const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.09,.14,3.5,16),bpMat);
+  pillar.position.set(0,1.75,-6.5);pillar.castShadow=true;scene.add(pillar);
+
+  beaconMat=new THREE.MeshStandardMaterial({color:0x22c55e,emissive:0x22c55e,emissiveIntensity:1.5,roughness:.3,metalness:.4});
+  beacon=new THREE.Mesh(new THREE.SphereGeometry(.3,24,24),beaconMat);
+  beacon.position.set(0,3.6,-6.5);beacon.castShadow=true;scene.add(beacon);
+
+  beaconLight=new THREE.PointLight(0x22c55e,1.2,20);
+  beaconLight.position.copy(beacon.position);scene.add(beaconLight);
+}
+
+/* ============================================================
+   FIRE & SMOKE 3D SYSTEMS (WITH SPATIAL X-SYNC)
+   ============================================================ */
+function buildFireSystem(){
+  fireGroup = new THREE.Group();
+  fireGroup.position.set(0.3, 0.05, -2.5);
+  fireGroup.visible = false;
+  scene.add(fireGroup);
+
+  const fireCount = 180;
+  const geo = new THREE.BufferGeometry();
+  const positions = new Float32Array(fireCount * 3);
+  const colors = new Float32Array(fireCount * 3);
+  
+  for(let i=0;i<fireCount;i++){
+    positions[i*3] = (Math.random()-0.5) * 1.4;
+    positions[i*3+1] = Math.random() * 3.4;
+    positions[i*3+2] = (Math.random()-0.5) * 1.4;
+    
+    const t = Math.random();
+    colors[i*3] = 1;
+    colors[i*3+1] = 0.35 + t * 0.55;
+    colors[i*3+2] = 0.08;
+  }
+  
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  
+  const mat = new THREE.PointsMaterial({
+    size: 0.34,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.92,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    sizeAttenuation: true,
+  });
+  
+  fireParticles = new THREE.Points(geo, mat);
+  fireGroup.add(fireParticles);
+  
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: 0xff5500,
+    transparent: true,
+    opacity: 0.45,
+    side: THREE.DoubleSide,
+  });
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(1.3, 32), glowMat);
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.02;
+  fireGroup.add(glow);
+  
+  fireLight = new THREE.PointLight(0xff5500, 3.2, 14);
+  fireLight.position.set(0, 1.6, 0);
+  fireGroup.add(fireLight);
+  
+  fireGroup.userData.velocities = Array.from({length: fireCount}, () => ({
+    x: (Math.random()-0.5) * 0.025,
+    y: 0.025 + Math.random() * 0.035,
+    z: (Math.random()-0.5) * 0.025,
+  }));
+}
+
+function updateFireParticles(t){
+  if(!fireGroup.visible) return;
+  const positions = fireParticles.geometry.attributes.position.array;
+  const vels = fireGroup.userData.velocities;
+  
+  for(let i=0; i<vels.length; i++){
+    positions[i*3] += vels[i].x;
+    positions[i*3+1] += vels[i].y;
+    positions[i*3+2] += vels[i].z;
+    
+    if(positions[i*3+1] > 3.5){
+      positions[i*3] = (Math.random()-0.5) * 1.4;
+      positions[i*3+1] = 0;
+      positions[i*3+2] = (Math.random()-0.5) * 1.4;
+    }
+  }
+  fireParticles.geometry.attributes.position.needsUpdate = true;
+  fireLight.intensity = 2.6 + Math.random() * 1.4;
+  fireGroup.rotation.y = t / 1800;
+}
+
+function buildSmokeSystem(){
+  smokeGroup = new THREE.Group();
+  smokeGroup.position.set(0.3, 0.1, -2.5);
+  smokeGroup.visible = false;
+  scene.add(smokeGroup);
+  
+  const smokeCount = 150;
+  const geo = new THREE.BufferGeometry();
+  const positions = new Float32Array(smokeCount * 3);
+  
+  for(let i=0;i<smokeCount;i++){
+    positions[i*3] = (Math.random()-0.5) * 4.6;
+    positions[i*3+1] = Math.random() * 5.6;
+    positions[i*3+2] = (Math.random()-0.5) * 4.6;
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  
+  const mat = new THREE.PointsMaterial({
+    color: 0xd8dee6,
+    size: 0.85,
+    transparent: true,
+    opacity: 0.48,
+    depthWrite: false,
+    sizeAttenuation: true,
+  });
+  
+  smokeParticles = new THREE.Points(geo, mat);
+  smokeGroup.add(smokeParticles);
+  
+  smokeGroup.userData.velocities = Array.from({length: smokeCount}, () => ({
+    x: (Math.random()-0.5) * 0.018,
+    y: 0.024 + Math.random() * 0.022,
+    z: (Math.random()-0.5) * 0.018,
+  }));
+}
+
+function updateSmokeParticles(t){
+  if(!smokeGroup.visible) return;
+  const positions = smokeParticles.geometry.attributes.position.array;
+  const vels = smokeGroup.userData.velocities;
+  
+  for(let i=0; i<vels.length; i++){
+    positions[i*3] += vels[i].x;
+    positions[i*3+1] += vels[i].y;
+    positions[i*3+2] += vels[i].z;
+    
+    if(positions[i*3+1] > 5.6){
+      positions[i*3] = (Math.random()-0.5) * 4.6;
+      positions[i*3+1] = 0;
+      positions[i*3+2] = (Math.random()-0.5) * 4.6;
+    }
+  }
+  smokeParticles.geometry.attributes.position.needsUpdate = true;
+  smokeGroup.rotation.y = t / 2800;
+}
+
+/* ============================================================
+   WORKER 3D CHARACTER (ARTICULATED HIP JOINT + YAW SYNC)
+   ============================================================ */
+function createWorker(colorHex){
+  const g=new THREE.Group();
+  const skinMat=new THREE.MeshStandardMaterial({color:0xf2c19a,roughness:.85});
+  const bodyMat=new THREE.MeshStandardMaterial({color:colorHex,roughness:.65,metalness:.08});
+  const pantsMat=new THREE.MeshStandardMaterial({color:0x1a1f2a,roughness:.92});
+  const bootMat=new THREE.MeshStandardMaterial({color:0x151515,roughness:.8});
+  const hatMat=new THREE.MeshStandardMaterial({color:0xffcc00,roughness:.35,metalness:.25,emissive:0x332200,emissiveIntensity:.2});
+  const vestMat=new THREE.MeshStandardMaterial({color:0xff8a00,roughness:.7,emissive:0x331a00,emissiveIntensity:.25});
+  const stripeMat=new THREE.MeshStandardMaterial({color:0xf0f0f0,roughness:.25,metalness:.6,emissive:0x888888,emissiveIntensity:.4});
+
+  // Lower body anchored at floor (y = 0)
+  const legGeo=new THREE.CylinderGeometry(.115,.1,.9,12);
+  legGeo.translate(0,-.45,0);
+  const legL=new THREE.Mesh(legGeo,pantsMat);legL.position.set(-.14,.95,0);legL.castShadow=true;g.add(legL);
+  const legR=new THREE.Mesh(legGeo,pantsMat);legR.position.set(.14,.95,0);legR.castShadow=true;g.add(legR);
+
+  const bootGeo=new THREE.BoxGeometry(.2,.14,.32);
+  const bootL=new THREE.Mesh(bootGeo,bootMat);bootL.position.set(-.14,.07,.06);g.add(bootL);
+  const bootR=new THREE.Mesh(bootGeo,bootMat);bootR.position.set(.14,.07,.06);g.add(bootR);
+
+  // Articulated Hip/Waist Pivot at y = 0.95
+  const upperBody=new THREE.Group();
+  upperBody.position.set(0,.95,0);
+  g.add(upperBody);
+
+  const torso=new THREE.Mesh(new THREE.CylinderGeometry(.27,.32,1,18),bodyMat);
+  torso.position.y=.50;torso.castShadow=true;upperBody.add(torso);
+
+  const vest=new THREE.Mesh(new THREE.CylinderGeometry(.3,.35,.65,18,1,true),vestMat);
+  vest.position.y=.50;upperBody.add(vest);
+
+  const stripeGeo=new THREE.CylinderGeometry(.31,.36,.07,18,1,true);
+  const st1=new THREE.Mesh(stripeGeo,stripeMat);st1.position.y=.77;upperBody.add(st1);
+  const st2=new THREE.Mesh(stripeGeo,stripeMat);st2.position.y=.23;upperBody.add(st2);
+
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.2,24,24),skinMat);
+  head.position.y=1.23;head.castShadow=true;upperBody.add(head);
+
+  const eyeGeo=new THREE.SphereGeometry(.032,10,10);
+  const eyeMat=new THREE.MeshStandardMaterial({color:0x0a0a0a});
+  const eL=new THREE.Mesh(eyeGeo,eyeMat);eL.position.set(-.07,1.25,.18);upperBody.add(eL);
+  const eR=new THREE.Mesh(eyeGeo,eyeMat);eR.position.set(.07,1.25,.18);upperBody.add(eR);
+
+  const hat=new THREE.Mesh(new THREE.SphereGeometry(.23,28,16,0,Math.PI*2,0,Math.PI/2),hatMat);
+  hat.position.y=1.33;hat.castShadow=true;upperBody.add(hat);
+  const brim=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,.025,28),hatMat);
+  brim.position.y=1.33;upperBody.add(brim);
+
+  const armGeo=new THREE.CylinderGeometry(.078,.072,.75,12);
+  armGeo.translate(0,-.375,0);
+  const armL=new THREE.Mesh(armGeo,bodyMat);armL.position.set(-.36,.90,0);armL.castShadow=true;upperBody.add(armL);
+  const armR=new THREE.Mesh(armGeo,bodyMat);armR.position.set(.36,.90,0);armR.castShadow=true;upperBody.add(armR);
+
+  const gloveGeo=new THREE.SphereGeometry(.088,12,12);
+  const gloveMat=new THREE.MeshStandardMaterial({color:0x4a2a10,roughness:.85});
+  const gL=new THREE.Mesh(gloveGeo,gloveMat);gL.position.y=-.75;armL.add(gL);
+  const gR=new THREE.Mesh(gloveGeo,gloveMat);gR.position.y=-.75;armR.add(gR);
+
+  return {group:g,upperBody,armL,armR,legL,legR,head,torso,bodyMat,vestMat};
+}
+
+function syncWorkers(count,colorHex){
+  count=Math.max(1,Math.min(8,count|0));
+  if(workers.length===count && workers.length>0 && workers[0].bodyMat.color.getHex()===colorHex) return;
+  for(const w of workers) workerGroup.remove(w.group);
+  workers=[];
+  const rows=count>3?2:1;
+  const perRow=Math.ceil(count/rows);
+  const spacing=1.9;
+  for(let i=0;i<count;i++){
+    const w=createWorker(colorHex);
+    const wrapper=new THREE.Group();
+    wrapper.add(w.group);
+    const row=Math.floor(i/perRow), col=i%perRow;
+    const rowCount=row===0?perRow:count-perRow;
+    const startX=-(rowCount-1)*spacing/2;
+    wrapper.position.x=startX+col*spacing;
+    wrapper.position.z=(row-(rows-1)/2)*1.8;
+    wrapper.rotation.y=(Math.random()-.5)*.35;
+    workerGroup.add(wrapper);
+    workers.push({group:wrapper,upperBody:w.upperBody,armL:w.armL,armR:w.armR,legL:w.legL,legR:w.legR,head:w.head,torso:w.torso,bodyMat:w.bodyMat,vestMat:w.vestMat,phase:i*1.9+Math.random()*.5});
+  }
+}
+
+/* ============================================================
+   GENERIC SCENARIO PARTICLES
+   ============================================================ */
+function disposeParticles(){
+  if(particleSystem){
+    scene.remove(particleSystem.points);
+    particleSystem.geo.dispose();
+    particleSystem.points.material.dispose();
+    particleSystem=null;
+  }
+  currentParticleType=null;
+}
+function setParticles(type){
+  if(currentParticleType===type) return;
+  disposeParticles();
+  if(!type) return;
+  let count,size,color,initPos,velFn;
+  if(type==="noise"){count=400;size=.06;color=0xffffff;
+    initPos=()=>[(Math.random()-.5)*40,Math.random()*14,(Math.random()-.5)*40];
+    velFn=()=>({x:(Math.random()-.5)*.12,y:(Math.random()-.5)*.12,z:(Math.random()-.5)*.12});
+  }else if(type==="fireflies"){count=60;size=.16;color=0xffdd44;
+    initPos=()=>[(Math.random()-.5)*24,.5+Math.random()*5,(Math.random()-.5)*24];
+    velFn=()=>({x:(Math.random()-.5)*.025,y:Math.random()*.015,z:(Math.random()-.5)*.025});
+  }else if(type==="dust"){count=300;size=.07;color=0xaa8866;
+    initPos=()=>[(Math.random()-.5)*24,Math.random()*14,(Math.random()-.5)*24];
+    velFn=()=>({x:(Math.random()-.5)*.02,y:-.025-Math.random()*.02,z:(Math.random()-.5)*.02});
+  }else if(type==="sparks"){count=180;size=.11;color=0xff7722;
+    initPos=()=>[(Math.random()-.5)*14,Math.random()*10,(Math.random()-.5)*14];
+    velFn=()=>({x:(Math.random()-.5)*.18,y:Math.random()*.15+.05,z:(Math.random()-.5)*.18});
+  }else return;
+  const geo=new THREE.BufferGeometry();
+  const positions=new Float32Array(count*3);
+  const velocities=[];
+  for(let i=0;i<count;i++){
+    const p=initPos();
+    positions[i*3]=p[0];positions[i*3+1]=p[1];positions[i*3+2]=p[2];
+    velocities.push(velFn());
+  }
+  geo.setAttribute("position",new THREE.BufferAttribute(positions,3));
+  const mat=new THREE.PointsMaterial({color,size,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false,sizeAttenuation:true});
+  const points=new THREE.Points(geo,mat);
+  scene.add(points);
+  particleSystem={points,geo,velocities,type};
+  currentParticleType=type;
+}
+function updateParticles(){
+  if(!particleSystem) return;
+  const pos=particleSystem.geo.attributes.position.array;
+  const vels=particleSystem.velocities;
+  for(let i=0;i<vels.length;i++){
+    const v=vels[i];
+    pos[i*3]+=v.x;pos[i*3+1]+=v.y;pos[i*3+2]+=v.z;
+    if(pos[i*3+1]<-1||pos[i*3+1]>16||Math.abs(pos[i*3])>20||Math.abs(pos[i*3+2])>20){
+      pos[i*3]=(Math.random()-.5)*30;
+      pos[i*3+1]=particleSystem.type==="sparks"?0:Math.random()*14;
+      pos[i*3+2]=(Math.random()-.5)*30;
+    }
+  }
+  particleSystem.geo.attributes.position.needsUpdate=true;
+}
+
+/* ============================================================
+   APPLY SCENARIO VISUALS
+   ============================================================ */
+function applyScenarioVisuals(scn,progress,t){
+  if(!scene||!ambientLight||!dirLight) return;
+  const v=scn.visual;
+  if(!v) return;
+  const cls=v.cssClass||"normal";
+  if(cls!==currentCssClass){
+    if(currentCssClass) document.body.removeAttribute("data-scenario");
+    document.body.setAttribute("data-scenario",cls);
+    currentCssClass=cls;
+  }
+  scene.background=new THREE.Color(v.bg);
+  scene.fog.color.setHex(v.bg);
+  scene.fog.near=v.fogNear;scene.fog.far=v.fogFar;
+  ambientLight.intensity=v.ambient;
+  hemiLight.color.setHex(v.hemiSky);
+  hemiLight.intensity=v.hemiInt;
+  let dirInt=v.dirInt;
+  if(v.dirFlicker) dirInt*=.6+Math.random()*.6;
+  if(v.strobe) dirInt*=Math.random()>.5?1:.15;
+  dirLight.color.setHex(v.dirColor);
+  dirLight.intensity=dirInt;
+  
+  let bColor=0x22c55e;
+  const danger=computeDanger();
+  if(cls==="emergency" || State.fireDetected || State.analysis?.fall) bColor=0xff2222;
+  else if(State.smokeDetected || State.analysis?.posture==="stoop") bColor=0xffb020;
+  else if(cls==="low-light") bColor=0x44aaff;
+  else if(danger>.6) bColor=0xff3b3b;
+  else if(danger>.35) bColor=0xffb020;
+  beaconMat.color.setHex(bColor);beaconMat.emissive.setHex(bColor);
+  const pulse=.5+.5*Math.sin(t/150);
+  beaconMat.emissiveIntensity=1+.5*pulse;beaconLight.intensity=.8+.4*pulse;
+  beaconLight.color.setHex(bColor);
+  beacon.rotation.y=t/600;
+  setParticles(v.particles);
+}
+
+function getWorkerColor(scn,progress){
+  const v=scn.visual;
+  if(!v) return 0x3b9eff;
+  if(v.progress && v.workerColorFrom!==undefined && v.workerColorTo!==undefined){
+    const from=new THREE.Color(v.workerColorFrom);
+    const to=new THREE.Color(v.workerColorTo);
+    return from.clone().lerp(to,progress).getHex();
+  }
+  return v.workerColor!==undefined?v.workerColor:0x3b9eff;
+}
+
+/* ============================================================
+   ORBIT CAMERA
+   ============================================================ */
+function setupOrbit(){
+  if(!renderer) return;
+  const dom=renderer.domElement;
+  let dragging=false,lx=0,ly=0;
+  dom.addEventListener("pointerdown",e=>{
+    dragging=true;lx=e.clientX;ly=e.clientY;
+    try{dom.setPointerCapture(e.pointerId);}catch{}
+  });
+  dom.addEventListener("pointermove",e=>{
+    if(!dragging) return;
+    const dx=e.clientX-lx,dy=e.clientY-ly;
+    orbit.theta-=dx*.007;
+    orbit.phi=clamp(orbit.phi-dy*.007,.1,Math.PI/2-.02);
+    lx=e.clientX;ly=e.clientY;
+  });
+  const end=e=>{dragging=false;try{dom.releasePointerCapture(e.pointerId);}catch{}};
+  dom.addEventListener("pointerup",end);
+  dom.addEventListener("pointercancel",end);
+  dom.addEventListener("wheel",e=>{e.preventDefault();orbit.radius=clamp(orbit.radius+e.deltaY*.015,5,30);},{passive:false});
+  dom.addEventListener("dblclick",resetCamera);
+}
+function resetCamera(){
+  orbit.theta=.55;orbit.phi=1.12;orbit.radius=11.5;
+  target.x=0;target.y=1.4;target.z=0;
+  State.autoOrbit=false;
+  $("#btn-cam-orbit").classList.remove("active-mode");
+  toast("Camera reset","ok");
+}
+
+function updateCamera(){
+  if(!camera) return;
+  if(State.autoOrbit) orbit.theta+=.003;
+  const sp=Math.sin(orbit.phi),cp=Math.cos(orbit.phi);
+  let cx=target.x+orbit.radius*sp*Math.sin(orbit.theta);
+  let cy=target.y+orbit.radius*cp;
+  let cz=target.z+orbit.radius*sp*Math.cos(orbit.theta);
+  if((State.fireDetected || State.analysis?.fall || State.currentScn?.visual?.shake) && !State.paused){
+    cx+=(Math.random()-.5)*.08;
+    cy+=(Math.random()-.5)*.08;
+  }
+  camera.position.set(cx,cy,cz);
+  camera.lookAt(target.x,target.y,target.z);
+}
+
+/* ============================================================
+   BUILT-IN EDGE CAMERA SAMPLE STREAM (Normal -> Smoke -> Fire)
+   ============================================================ */
+function startSampleVideo(){
+  SoundAlarm.unlock();
+  stopAllInputs(false);
+  State.sampleReady=true;
+  State.mode="sample";
+  State.videoName="edge_cam_sample_feed.mp4";
+  State.sampleStartTime=performance.now();
+  State.fireHistory=[];
+  State.smokeHistory=[];
+  State.prevSmokeGray=null;
+  State.manualFireTest=false;
+
+  $("#cam-placeholder").classList.add("hide");
+  $("#vid-filename").textContent="edge_cam_sample_feed.mp4";
+  $("#vid-stream-tag").textContent="STREAM DEMO";
+  $("#video-controls").hidden=true;
+
+  $("#badge-input-mode").textContent="VIDEO AI";
+  $("#badge-input-mode").className="chip ok";
+  $("#cam-status").textContent="VIDEO";
+  $("#cam-status").className="chip warn";
+  $("#chip-scene").textContent="VIDEO SYNC";
+  $("#tag-sync").textContent="SYNC: VIDEO";
+  $("#tag-sync").className="tag ok";
+  $("#tag-scn").textContent="VIDEO AI";
+  $("#tag-scn").className="tag warn";
+  $("#sig-source-chip").textContent="VIDEO INPUT";
+  $("#sig-source-chip").className="chip ok";
+  $("#btn-cam-stop").disabled=false;
+  $("#btn-cam-start").disabled=false;
+  $("#posture-card").hidden=true;
+
+  setModeButtons("live");
+  Log.info("Khởi chạy luồng Video mẫu Edge AI (Normal -> Khói -> Lửa).");
+  toast("Đang chạy luồng Video mẫu Edge AI","ok");
+
+  const wc=$("#webcam-canvas");
+  const ctx=wc.getContext("2d");
+
+  const renderSample=(now)=>{
+    if(State.mode!=="sample" || !State.sampleReady) return;
+    State.sampleRafId=requestAnimationFrame(renderSample);
+    if(State.paused) return;
+
+    const elapsed=((now - State.sampleStartTime)/1000) % 15.0;
+    drawEdgeSampleFrame(ctx, wc.width, wc.height, elapsed, now);
+    processRawFrame(wc);
+    drawCamDetectionOverlay(ctx, wc.width, wc.height);
+  };
+  State.sampleRafId=requestAnimationFrame(renderSample);
+}
+
+function drawEdgeSampleFrame(ctx, W, H, tSec, now){
+  const isSmokePhase = tSec >= 4.0 && tSec < 8.2;
+  const isFirePhase = (tSec >= 8.2 && tSec < 13.5) || State.manualFireTest;
+
+  const bgGrad=ctx.createLinearGradient(0,0,0,H);
+  if(isFirePhase){
+    bgGrad.addColorStop(0,"#140d09");
+    bgGrad.addColorStop(0.7,"#231309");
+    bgGrad.addColorStop(1,"#160e0a");
+  } else if(isSmokePhase){
+    bgGrad.addColorStop(0,"#2a313a");
+    bgGrad.addColorStop(0.7,"#38414d");
+    bgGrad.addColorStop(1,"#232933");
+  } else {
+    bgGrad.addColorStop(0,"#121923");
+    bgGrad.addColorStop(0.7,"#1b2534");
+    bgGrad.addColorStop(1,"#111720");
+  }
+  ctx.fillStyle=bgGrad;
+  ctx.fillRect(0,0,W,H);
+
+  const floorY=H*0.64;
+  ctx.strokeStyle=isFirePhase?"rgba(95,65,45,0.45)":"rgba(70,88,110,0.38)";
+  ctx.lineWidth=1.2;
+  for(let row=0;row<6;row++){
+    const y=floorY + row*32;
+    ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();
+  }
+  for(let col=-4;col<=4;col++){
+    const topX=W*0.5 + col*65;
+    const botX=W*0.5 + col*115;
+    ctx.beginPath();ctx.moveTo(topX,floorY);ctx.lineTo(botX,H);ctx.stroke();
+  }
+
+  ctx.fillStyle=isFirePhase?"#2a3544":"#313f52";
+  ctx.fillRect(W*0.06, H*0.24, W*0.16, H*0.54);
+  ctx.fillRect(W*0.76, H*0.20, W*0.18, H*0.58);
+
+  const wx=W*0.655;
+  const wy=H*0.33 + Math.sin(now/320)*2;
+  ctx.fillStyle="#2563eb";
+  ctx.fillRect(wx-14, wy+78, 28, 42);
+  ctx.fillStyle="#2563eb";
+  ctx.fillRect(wx-15, wy+28, 30, 16);
+  ctx.fillStyle="#ff7a00";
+  ctx.fillRect(wx-15, wy+44, 30, 34);
+  ctx.fillStyle="#facc15";
+  ctx.beginPath();
+  ctx.arc(wx, wy+16, 17, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  if(isSmokePhase){
+    const smokeIntensity=Math.max(0.45, Math.sin(((tSec-4.0)/4.2)*Math.PI));
+    for(let i=0;i<24;i++){
+      const sx=W*0.36 + Math.sin(i*1.7 + now/650)*115;
+      const sy=H*0.62 - ((now/20 + i*28) % (H*0.54));
+      const rad=64 + (i%5)*20;
+      const sg=ctx.createRadialGradient(sx,sy,10,sx,sy,rad);
+      sg.addColorStop(0,`rgba(225,222,212,${0.55*smokeIntensity})`);
+      sg.addColorStop(0.55,`rgba(195,198,205,${0.35*smokeIntensity})`);
+      sg.addColorStop(1,"rgba(160,168,178,0)");
+      ctx.fillStyle=sg;
+      ctx.beginPath();ctx.arc(sx,sy,rad,0,Math.PI*2);ctx.fill();
+    }
+  }
+
+  if(isFirePhase){
+    const blobs=[
+      {dx:-105,dy:20,r:82},{dx:-65,dy:45,r:75},{dx:-25,dy:25,r:78},
+      {dx:20,dy:35,r:72},{dx:55,dy:52,r:68},{dx:-125,dy:68,r:64},
+      {dx:-75,dy:82,r:60},{dx:-15,dy:75,r:65},{dx:35,dy:78,r:58},
+      {dx:-50,dy:10,r:66},{dx:5,dy:48,r:62}
+    ];
+    const cx=W*0.44, cy=H*0.48;
+    for(let i=0;i<blobs.length;i++){
+      const b=blobs[i];
+      const wobX=Math.sin(now/140 + i*1.3)*6;
+      const wobY=Math.cos(now/120 + i*1.7)*6;
+      const rad=b.r*(0.94 + 0.08*Math.sin(now/110 + i));
+      const bx=cx + b.dx + wobX;
+      const by=cy + b.dy + wobY;
+      const fg=ctx.createRadialGradient(bx,by,rad*0.08,bx,by,rad);
+      fg.addColorStop(0,"rgba(255,245,210,0.96)");
+      fg.addColorStop(0.38,"rgba(255,105,15,0.88)");
+      fg.addColorStop(0.75,"rgba(235,55,5,0.55)");
+      fg.addColorStop(1,"rgba(200,30,0,0)");
+      ctx.fillStyle=fg;
+      ctx.beginPath();ctx.arc(bx,by,rad,0,Math.PI*2);ctx.fill();
+    }
+  }
+
+  ctx.fillStyle="rgba(4,7,11,0.78)";
+  ctx.fillRect(14,14,195,24);
+  ctx.fillStyle="#cbd5e1";
+  ctx.font="bold 12px ui-monospace, Menlo, Consolas, monospace";
+  ctx.fillText(`EDGE-CAM-01  t=${tSec.toFixed(1)}s`,22,30);
+}
+
+/* ============================================================
+   OSD ALERT BADGE & SPATIAL BOUNDING BOX OVERLAY
+   ============================================================ */
+function drawCamDetectionOverlay(ctx, W, H){
+  // 1. Spatial Fire Bounding Box
+  if(State.fireDetected && State.fireBox){
+    const b = State.fireBox;
+    const bx = Math.max(4, b.minX * W - 8);
+    const by = Math.max(4, b.minY * H - 8);
+    const bw = Math.min(W - bx - 4, (b.maxX - b.minX) * W + 16);
+    const bh = Math.min(H - by - 4, (b.maxY - b.minY) * H + 16);
+
+    ctx.save();
+    ctx.strokeStyle = "#ff5500";
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(bx, by, bw, bh);
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "rgba(255, 85, 0, 0.85)";
+    const tagY = by > 22 ? by - 18 : by + 2;
+    ctx.fillRect(bx, tagY, 118, 17);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 10.5px ui-monospace, Menlo, Consolas, monospace";
+    ctx.fillText(`🔥 FIRE ${(State.lastFireRatio * 100).toFixed(1)}%`, bx + 5, tagY + 12);
+    ctx.restore();
+  }
+
+  // 2. Spatial Smoke Bounding Box
+  if(State.smokeDetected && State.smokeBox){
+    const b = State.smokeBox;
+    const bx = Math.max(4, b.minX * W - 6);
+    const by = Math.max(4, b.minY * H - 6);
+    const bw = Math.min(W - bx - 4, (b.maxX - b.minX) * W + 12);
+    const bh = Math.min(H - by - 4, (b.maxY - b.minY) * H + 12);
+
+    ctx.save();
+    ctx.strokeStyle = "#ffb020";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 4]);
+    ctx.strokeRect(bx, by, bw, bh);
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "rgba(38, 28, 8, 0.88)";
+    const tagY = by > 22 ? by - 18 : by + 4;
+    ctx.fillRect(bx, tagY, 134, 17);
+    ctx.fillStyle = "#fcd34d";
+    ctx.font = "bold 10.5px ui-monospace, Menlo, Consolas, monospace";
+    ctx.fillText(`💨 SMOKE PLUME ${Math.round(State.lastSmokeRatio * 100)}%`, bx + 5, tagY + 12);
+    ctx.restore();
+  }
+
+  // 3. Top-right status badges
+  let topOffset = 14;
+  if(State.fireDetected){
+    const label = "🔥 FIRE ALERT";
+    ctx.font = "bold 12px ui-monospace, Menlo, Consolas, monospace";
+    const boxW = 135;
+    ctx.fillStyle = "rgba(180, 35, 10, 0.88)";
+    ctx.fillRect(W - boxW - 14, topOffset, boxW, 24);
+    ctx.strokeStyle = "#ff8844";
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(W - boxW - 14, topOffset, boxW, 24);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(label, W - boxW - 4, topOffset + 16);
+    topOffset += 28;
+  } else if(State.smokeDetected){
+    const pct = Math.max(1, Math.round(State.lastSmokeRatio * 100));
+    const label = `💨 SMOKE ${pct}%`;
+    ctx.font = "bold 12px ui-monospace, Menlo, Consolas, monospace";
+    const boxW = 132;
+    ctx.fillStyle = "rgba(42, 30, 8, 0.88)";
+    ctx.fillRect(W - boxW - 14, topOffset, boxW, 24);
+    ctx.strokeStyle = "#ffb020";
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(W - boxW - 14, topOffset, boxW, 24);
+    ctx.fillStyle = "#fcd34d";
+    ctx.fillText(label, W - boxW - 4, topOffset + 16);
+    topOffset += 28;
+  }
+
+  if(State.nightBoostActive && (State.mode === "live" || State.mode === "video")){
+    ctx.font = "bold 10.5px ui-monospace, Menlo, Consolas, monospace";
+    const boxW = 128;
+    ctx.fillStyle = "rgba(12, 26, 46, 0.85)";
+    ctx.fillRect(W - boxW - 14, topOffset, boxW, 21);
+    ctx.strokeStyle = "#3b9eff";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(W - boxW - 14, topOffset, boxW, 21);
+    ctx.fillStyle = "#93c5fd";
+    ctx.fillText("🌙 NIGHT BOOST", W - boxW - 6, topOffset + 14);
+  }
+}
+
+/* ============================================================
+   MEDIAPIPE & ADAPTIVE NIGHT-VISION PREPROCESSOR
+   ============================================================ */
+const enhanceCanvas = document.createElement("canvas");
+enhanceCanvas.width = 640;
+enhanceCanvas.height = 480;
+const enhanceCtx = enhanceCanvas.getContext("2d");
+
+function prepareFrameForPose(sourceEl){
+  const exp = State.metrics.exposure;
+  if(exp !== null && exp < 0.30){
+    State.nightBoostActive = true;
+    enhanceCtx.save();
+    enhanceCtx.filter = "brightness(2.35) contrast(1.38)";
+    enhanceCtx.drawImage(sourceEl, 0, 0, enhanceCanvas.width, enhanceCanvas.height);
+    enhanceCtx.restore();
+    return enhanceCanvas;
+  }
+  State.nightBoostActive = false;
+  return sourceEl;
+}
+
+async function ensurePoseInstance(){
+  if(typeof Pose==="undefined") return null;
+  if(!State.poseInstance){
+    State.poseInstance=new Pose({locateFile:(f)=>`https://cdn.jsdelivr.net/npm/@mediapipe/pose/${f}`});
+    State.poseInstance.setOptions({
+      modelComplexity:1,
+      smoothLandmarks:true,
+      enableSegmentation:false,
+      minDetectionConfidence:.5,
+      minTrackingConfidence:.5
+    });
+    State.poseInstance.onResults(onPoseResults);
+  }
+  return State.poseInstance;
+}
+
+function stopAllInputs(resetToScenario=true){
+  if(State.camInstance){
+    try{State.camInstance.stop();}catch{}
+    State.camInstance=null;
+  }
+  if(State.sampleRafId){
+    cancelAnimationFrame(State.sampleRafId);
+    State.sampleRafId=null;
+  }
+  if(State.videoRafId){
+    cancelAnimationFrame(State.videoRafId);
+    State.videoRafId=null;
+  }
+  const video=$("#video");
+  if(video){
+    try{video.pause();}catch{}
+    video.removeAttribute("src");
+    video.load();
+  }
+  if(State.videoUrl){
+    URL.revokeObjectURL(State.videoUrl);
+    State.videoUrl=null;
+  }
+  State.camReady=false;
+  State.videoReady=false;
+  State.sampleReady=false;
+  State.prevSmokeGray=null;
+  State.lastFireRatio=0;
+  State.lastSmokeRatio=0;
+  State.fireBox=null;
+  State.smokeBox=null;
+  State.analysis=null;
+  State.nightBoostActive=false;
+  State.smoothedYaw=0;
+  State.smoothedBend=0;
+  State.autoTrain=false;
+  $("#btn-train-auto").classList.remove("active");
+  $("#btn-train-auto").textContent="⚡ Auto học";
+  $("#video-controls").hidden=true;
+
+  if(resetToScenario){
+    State.mode="scenario";
+    State.fireDetected=false;
+    State.smokeDetected=false;
+    State.manualFireTest=false;
+    triggerFireResponse(false);
+    triggerSmokeResponse(false);
+
+    $("#cam-placeholder").classList.remove("hide");
+    $("#badge-input-mode").textContent="SCENARIO";
+    $("#badge-input-mode").className="chip";
+    $("#cam-status").textContent="OFF";
+    $("#cam-status").className="chip";
+    $("#chip-scene").textContent="SCENARIO";
+    $("#tag-sync").textContent="SYNC: OFF";
+    $("#tag-sync").className="tag";
+    $("#tag-scn").textContent="SCENARIO";
+    $("#tag-scn").className="tag accent";
+    $("#sig-source-chip").textContent="SIM SIGNAL";
+    $("#sig-source-chip").className="chip warn";
+    $("#vid-stream-tag").textContent="READY";
+    $("#btn-cam-start").disabled=false;
+    $("#btn-cam-stop").disabled=true;
+    $("#posture-card").hidden=true;
+    setModeButtons("scenario");
+    Log.info("Đã tắt luồng Camera / Video.");
+  }
+}
+
+async function startWebcam(){
+  SoundAlarm.unlock();
+  if(typeof Pose==="undefined"){
+    toast("MediaPipe chưa sẵn sàng — hãy dùng Video mẫu hoặc Thêm video","warn");
+  }
+  try{
+    stopAllInputs(false);
+    await ensurePoseInstance();
+    
+    const video=$("#video");
+    State.camInstance=new Camera(video,{
+      onFrame:async()=>{
+        if(State.poseInstance && State.mode==="live"){
+          const poseInput = prepareFrameForPose(video);
+          await State.poseInstance.send({image:poseInput});
+        }
+      },
+      width:640,height:480
+    });
+    await State.camInstance.start();
+    State.camReady=true;
+    State.mode="live";
+    State.videoName="webcam_live_stream";
+
+    $("#cam-placeholder").classList.add("hide");
+    $("#vid-filename").textContent="webcam_live_stream";
+    $("#vid-stream-tag").textContent="LIVE CAM";
+    $("#badge-input-mode").textContent="LIVE AI";
+    $("#badge-input-mode").className="chip ok";
+    $("#cam-status").textContent="LIVE";
+    $("#cam-status").className="chip ok";
+    $("#chip-scene").textContent="LIVE SYNC";
+    $("#tag-sync").textContent="SYNC: LIVE";
+    $("#tag-sync").className="tag ok";
+    $("#tag-scn").textContent="LIVE AI";
+    $("#sig-source-chip").textContent="LIVE CAM";
+    $("#sig-source-chip").className="chip ok";
+    $("#btn-cam-start").disabled=true;
+    $("#btn-cam-stop").disabled=false;
+    $("#posture-card").hidden=false;
+
+    setModeButtons("live");
+    Log.ok("Webcam + MediaPipe Pose running.");
+    toast("Camera trực tiếp đã bật","ok");
+  }catch(e){
+    Log.err("Webcam fail: "+e.message);
+    toast("Không truy cập được webcam: "+e.message,"err");
+    stopAllInputs(true);
+  }
+}
+
+async function loadVideoFile(file){
+  SoundAlarm.unlock();
+  if(!file || !file.type.startsWith("video/")){
+    toast("Vui lòng chọn tệp video hợp lệ (.mp4, .webm, .mov)","err");
+    return;
+  }
+  stopAllInputs(false);
+
+  const video=$("#video");
+  const url=URL.createObjectURL(file);
+  State.videoUrl=url;
+  State.videoName=file.name;
+  State.fireHistory=[];
+  State.smokeHistory=[];
+  State.prevSmokeGray=null;
+
+  video.src=url;
+  video.loop=State.videoLoop;
+  video.muted=true;
+  video.playsInline=true;
+
+  try{
+    await ensurePoseInstance();
+    await video.play();
+    State.videoReady=true;
+    State.mode="video";
+
+    $("#cam-placeholder").classList.add("hide");
+    $("#vid-filename").textContent=file.name;
+    $("#vid-stream-tag").textContent="00:00 / 00:00";
+    $("#video-controls").hidden=false;
+    $("#btn-vid-play").textContent="⏸";
+    $("#btn-vid-play").classList.add("active");
+
+    $("#badge-input-mode").textContent="VIDEO AI";
+    $("#badge-input-mode").className="chip ok";
+    $("#cam-status").textContent="VIDEO";
+    $("#cam-status").className="chip warn";
+    $("#chip-scene").textContent="VIDEO SYNC";
+    $("#tag-sync").textContent="SYNC: VIDEO";
+    $("#tag-sync").className="tag ok";
+    $("#tag-scn").textContent="VIDEO AI";
+    $("#sig-source-chip").textContent="VIDEO INPUT";
+    $("#sig-source-chip").className="chip ok";
+    $("#btn-cam-start").disabled=false;
+    $("#btn-cam-stop").disabled=false;
+    $("#posture-card").hidden=false;
+
+    setModeButtons("live");
+    Log.ok(`Đã nạp video chạy thử: ${file.name}`);
+    toast(`Đang chạy thử video: ${file.name}`,"ok");
+    startVideoLoop();
+  }catch(e){
+    Log.err("Lỗi phát video: "+e.message);
+    toast("Lỗi phát video: "+e.message,"err");
+    stopAllInputs(true);
+  }
+}
+
+function startVideoLoop(){
+  const video=$("#video");
+  const wc=$("#webcam-canvas");
+  const ctx=wc.getContext("2d");
+
+  const tick=async()=>{
+    if(State.mode!=="video" || !State.videoReady) return;
+    State.videoRafId=requestAnimationFrame(tick);
+
+    updateVideoTimelineUI();
+
+    if(video.readyState>=2 && !video.paused && !video.ended){
+      if(State.poseInstance && !State.sendingPose){
+        State.sendingPose=true;
+        try{
+          const poseInput = prepareFrameForPose(video);
+          await State.poseInstance.send({image:poseInput});
+        }catch{
+          ctx.drawImage(video,0,0,wc.width,wc.height);
+          processRawFrame(wc);
+          drawCamDetectionOverlay(ctx, wc.width, wc.height);
+        }finally{
+          State.sendingPose=false;
+        }
+      } else if(!State.poseInstance){
+        ctx.drawImage(video,0,0,wc.width,wc.height);
+        processRawFrame(wc);
+        drawCamDetectionOverlay(ctx, wc.width, wc.height);
+      }
+    }
+  };
+  State.videoRafId=requestAnimationFrame(tick);
+}
+
+function formatSec(sec){
+  if(!Number.isFinite(sec) || sec<0) return "00:00";
+  const m=Math.floor(sec/60);
+  const s=Math.floor(sec%60);
+  return `${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
+}
+
+function updateVideoTimelineUI(){
+  const video=$("#video");
+  if(!video || !Number.isFinite(video.duration) || video.duration<=0) return;
+  const seek=$("#video-seek");
+  if(document.activeElement!==seek){
+    seek.value=Math.round((video.currentTime/video.duration)*1000);
+  }
+  $("#vid-stream-tag").textContent=`${formatSec(video.currentTime)} / ${formatSec(video.duration)}`;
+}
+
+function processRawFrame(wc){
+  SignalEngine.fromCanvas(wc);
+
+  const iqa=computeIQAFromCanvas(wc);
+  if(iqa){
+    applyMetrics(iqa);
+    State.metricsHistory.push({ ...iqa, ts: Date.now() });
+    if(State.metricsHistory.length > 30) State.metricsHistory.shift();
+  }
+
+  const now = performance.now();
+  if(now - State.lastFireCheck > 130){
+    State.lastFireCheck = now;
+    detectFireAndSmoke(wc);
+  }
+
+  if(now - State.lastClassCheck > 240){
+    State.lastClassCheck = now;
+    classifyScenario();
+  }
+
+  if(State.autoTrain && now - State.lastTrainTick > 350){
+    State.lastTrainTick = now;
+    VideoTrainer.captureSample($("#train-label").value, true);
+  }
+}
+
+function onPoseResults(results){
+  const wc=$("#webcam-canvas");
+  const ctx=wc.getContext("2d");
+  const rawSource = $("#video");
+
+  ctx.save();
+  ctx.clearRect(0,0,wc.width,wc.height);
+  if(rawSource && rawSource.readyState >= 2){
+    ctx.drawImage(rawSource,0,0,wc.width,wc.height);
+  } else if(results.image){
+    ctx.drawImage(results.image,0,0,wc.width,wc.height);
+  }
+  ctx.restore();
+  
+  processRawFrame(wc);
+  
+  if(results.poseLandmarks){
+    const prevAnalysis = State.analysis;
+    const analysis=analyzePose(results.poseLandmarks,results.poseWorldLandmarks);
+    State.analysis=analysis;
+    updatePostureUI(analysis);
+    if(analysis.valid){
+      if(typeof drawConnectors!=="undefined"){
+        drawConnectors(ctx,results.poseLandmarks,POSE_CONNECTIONS,{color:"#00d4aa",lineWidth:3});
+        drawLandmarks(ctx,results.poseLandmarks,{color:"#3b9eff",lineWidth:1,radius:3});
+      }
+      syncWorkerToPose(analysis);
+    }
+    drawCamDetectionOverlay(ctx, wc.width, wc.height);
+
+    // Incident evidence & sound alerts for Fall / Stoop transitions
+    const now = performance.now();
+    if(analysis.valid && analysis.fall && (!prevAnalysis || !prevAnalysis.fall) && now - State.lastFallAlertTime > 4000){
+      State.lastFallAlertTime = now;
+      const snapId = captureIncidentSnapshot("TÉ NGÃ KHẨN CẤP", `Góc lưng ${analysis.back.toFixed(0)}°`);
+      Log.fire("🚨 PHÁT HIỆN TÉ NGÃ KHẨN CẤP!", snapId);
+      toast("🚨 CẢNH BÁO TÉ NGÃ — ỨNG CỨU KHẨN CẤP", "fire");
+      SoundAlarm.playAlert("danger");
+    } else if(analysis.valid && analysis.posture === "stoop" && (!prevAnalysis || prevAnalysis.posture !== "stoop") && now - State.lastStoopAlertTime > 5000){
+      State.lastStoopAlertTime = now;
+      const snapId = captureIncidentSnapshot("CÚI GẬP LƯNG (STOOP)", `Góc lưng ${analysis.back.toFixed(0)}°, Ergonomics 30/100`);
+      Log.warn(`⚠️ Tư thế cúi gập lưng nguy hiểm (Góc lưng ${analysis.back.toFixed(0)}°)`, snapId);
+      SoundAlarm.playAlert("warn");
+    }
+  } else {
+    drawCamDetectionOverlay(ctx, wc.width, wc.height);
+  }
+  State.lastPose=results;
+}
+
+/* ============================================================
+   CAMERA TRAINING & CALIBRATION ENGINE (PERSISTENT JSON)
+   ============================================================ */
+const VideoTrainer = (() => {
+  const SW = 120, SH = 90;
+  const tmp = document.createElement("canvas");
+  tmp.width = SW; tmp.height = SH;
+  const tctx = tmp.getContext("2d", { willReadFrequently: true });
+
+  function extractColorStats(canvasEl) {
+    tctx.drawImage(canvasEl, 0, 0, SW, SH);
+    const data = tctx.getImageData(0, 0, SW, SH).data;
+    let warmR = [], warmSat = [], warmVal = [], warmCount = 0;
+    let graySat = [], grayVal = [], grayCount = 0;
+    let total = 0;
+
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      const sat = max === 0 ? 0 : (max - min) / max;
+      const val = max / 255;
+      total++;
+
+      if (r > 130 && r > g * 1.15 && r > b * 1.3 && val > 0.45) {
+        warmR.push(r); warmSat.push(sat); warmVal.push(val); warmCount++;
+      }
+      if (sat < 0.35 && (max - min) < 75 && val > 0.25 && val < 0.995) {
+        graySat.push(sat); grayVal.push(val); grayCount++;
+      }
+    }
+
+    const avg = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
+    return {
+      warmRatio: warmCount / total,
+      warmR: avg(warmR),
+      warmSat: avg(warmSat),
+      warmVal: avg(warmVal),
+      grayRatio: grayCount / total,
+      graySat: avg(graySat),
+      grayVal: avg(grayVal)
+    };
+  }
+
+  const lerp = (a, b, alpha) => a + (b - a) * alpha;
+
+  function captureSample(label, silent = false) {
+    const wc = $("#webcam-canvas");
+    const m = State.metrics;
+    if (!m || m.exposure == null) {
+      if (!silent) toast("Chưa có dữ liệu hình ảnh để huấn luyện", "err");
+      return;
+    }
+
+    const p = State.profile;
+    const cs = extractColorStats(wc);
+    const alpha = 0.22;
+
+    if (label === "fire") {
+      if (cs.warmR !== null) {
+        p.fireRedMin = clamp(Math.round(lerp(p.fireRedMin, cs.warmR * 0.85, alpha)), 125, 220);
+        p.fireSatMin = clamp(lerp(p.fireSatMin, cs.warmSat * 0.82, alpha), 0.28, 0.75);
+        p.fireValMin = clamp(lerp(p.fireValMin, cs.warmVal * 0.82, alpha), 0.40, 0.80);
+      }
+      if (cs.warmRatio > 0.002) {
+        p.fireRatioMin = clamp(lerp(p.fireRatioMin, Math.max(0.004, cs.warmRatio * 0.55), alpha), 0.004, 0.12);
+      }
+    } else if (label === "smoke") {
+      if (cs.graySat !== null) {
+        p.smokeSatMax = clamp(lerp(p.smokeSatMax, Math.min(0.40, cs.graySat * 1.25), alpha), 0.18, 0.42);
+        p.smokeValMin = clamp(lerp(p.smokeValMin, Math.max(0.20, cs.grayVal * 0.75), alpha), 0.18, 0.50);
+        p.smokeValMax = clamp(lerp(p.smokeValMax, Math.min(0.995, cs.grayVal * 1.15), alpha), 0.75, 0.995);
+      }
+      if (cs.grayRatio > 0.04) {
+        p.smokeRatioMin = clamp(lerp(p.smokeRatioMin, Math.max(0.05, cs.grayRatio * 0.68), alpha), 0.05, 0.45);
+      }
+    } else if (label === "normal") {
+      p.normalExpMin = clamp(lerp(p.normalExpMin, Math.max(0.18, m.exposure - 0.18), alpha), 0.15, 0.50);
+      p.normalExpMax = clamp(lerp(p.normalExpMax, Math.min(0.94, m.exposure + 0.18), alpha), 0.72, 0.95);
+      p.normalNoiseMax = clamp(lerp(p.normalNoiseMax, Math.max(3.5, m.noise * 1.35), alpha), 3.5, 11.0);
+      p.normalContrastMin = clamp(lerp(p.normalContrastMin, Math.max(25, m.contrast * 0.72), alpha), 22, 65);
+      p.normalBlurMin = clamp(lerp(p.normalBlurMin, Math.max(60, m.blur * 0.65), alpha), 50, 180);
+    } else if (label === "low_light") {
+      p.expLowMax = clamp(lerp(p.expLowMax, Math.min(0.45, m.exposure * 1.18), alpha), 0.15, 0.48);
+    } else if (label === "high_noise") {
+      p.noiseHighMin = clamp(lerp(p.noiseHighMin, Math.max(4.5, m.noise * 0.85), alpha), 4.0, 15.0);
+    } else if (label === "motion_blur") {
+      p.blurLowMax = clamp(lerp(p.blurLowMax, Math.max(40, m.blur * 1.2), alpha), 35, 180);
+    }
+
+    State.trainCounts[label] = (State.trainCounts[label] || 0) + 1;
+    saveProfileToStorage(p);
+    updateTrainUI();
+
+    if (!silent) {
+      Log.ok(`🎓 Đã huấn luyện & lưu 1 mẫu [${label.toUpperCase()}] vào bộ nhớ.`);
+      toast(`Đã cập nhật & lưu ngưỡng AI "${label}"`, "ok");
+    }
+  }
+
+  function resetProfile() {
+    State.profile = { ...DEFAULT_PROFILE };
+    saveProfileToStorage(State.profile);
+    for (const k of Object.keys(State.trainCounts)) State.trainCounts[k] = 0;
+    updateTrainUI();
+    Log.info("↺ Đã đặt lại bộ tham số camera về mặc định.");
+    toast("Đã khôi phục ngưỡng AI mặc định", "ok");
+  }
+
+  function exportProfileJSON() {
+    const payload = {
+      system: "ECHO_MOVE_v28.0",
+      exportedAt: new Date().toISOString(),
+      trainCounts: State.trainCounts,
+      profile: State.profile
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "echo_move_camera_profile.json";
+    a.click();
+    URL.revokeObjectURL(url);
+    Log.ok("💾 Đã xuất tệp cấu hình camera JSON (đồng bộ Python/MATLAB).");
+    toast("Đã tải xuống echo_move_camera_profile.json", "ok");
+  }
+
+  function importProfileJSON(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        const imported = parsed.profile || parsed;
+        State.profile = { ...DEFAULT_PROFILE, ...imported };
+        saveProfileToStorage(State.profile);
+        updateTrainUI();
+        Log.ok(`📂 Đã nạp cấu hình camera từ ${file.name}.`);
+        toast(`Đã nạp cấu hình từ ${file.name}`, "ok");
+      } catch {
+        toast("Tệp JSON cấu hình không hợp lệ", "err");
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function updateTrainUI() {
+    const total = Object.values(State.trainCounts).reduce((a, b) => a + b, 0);
+    $("#train-total-badge").textContent = `${total} MẪU`;
+
+    const p = State.profile;
+    $("#prof-fire").textContent = `R>${p.fireRedMin} (${(p.fireRatioMin * 100).toFixed(1)}%)`;
+    $("#prof-smoke").textContent = `S<${Math.round(p.smokeSatMax * 100)}% (${(p.smokeRatioMin * 100).toFixed(1)}%)`;
+    $("#prof-exp").textContent = `${Math.round(p.normalExpMin * 100)}–${Math.round(p.normalExpMax * 100)}%`;
+  }
+
+  return { captureSample, resetProfile, exportProfileJSON, importProfileJSON, updateTrainUI };
+})();
+
+/* ============================================================
+   HISTOGRAM & CAMERA SIGNAL WAVEFORM ENGINE
+   ============================================================ */
+const SignalEngine = (() => {
+  const SW = 160, SH = 120;
+  const tmp = document.createElement("canvas");
+  tmp.width = SW; tmp.height = SH;
+  const tctx = tmp.getContext("2d", { willReadFrequently: true });
+
+  function syncCanvasSize(c) {
+    if (!c) return null;
+    const rect = c.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(160, Math.round((rect.width || 320) * dpr));
+    const h = Math.max(80, Math.round((rect.height || 118) * dpr));
+    if (c.width !== w || c.height !== h) {
+      c.width = w;
+      c.height = h;
+    }
+    return c.getContext("2d");
+  }
+
+  function drawHistogram(histR, histG, histB, histL, stats) {
+    const c = $("#hist-canvas");
+    const ctx = syncCanvasSize(c);
+    if (!ctx) return;
+    const W = c.width, H = c.height;
+
+    ctx.fillStyle = "#04070b";
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = "rgba(35, 47, 64, 0.55)";
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 4; i++) {
+      const gx = (W / 4) * i;
+      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+      const gy = (H / 4) * i;
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+    }
+
+    let maxVal = 1;
+    for (let i = 1; i < 255; i++) {
+      maxVal = Math.max(maxVal, histR[i], histG[i], histB[i], histL[i]);
+    }
+
+    const plotChannel = (arr, stroke, fill) => {
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let i = 0; i < 256; i++) {
+        const x = (i / 255) * W;
+        const norm = clamp(arr[i] / maxVal, 0, 1);
+        const y = H - norm * (H - 6);
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+    };
+
+    ctx.globalCompositeOperation = "screen";
+    plotChannel(histR, "rgba(255,77,77,0.9)", "rgba(255,77,77,0.22)");
+    plotChannel(histG, "rgba(34,197,94,0.9)", "rgba(34,197,94,0.22)");
+    plotChannel(histB, "rgba(59,158,255,0.9)", "rgba(59,158,255,0.22)");
+    ctx.globalCompositeOperation = "source-over";
+    plotChannel(histL, "rgba(255,255,255,0.92)", "rgba(255,255,255,0.06)");
+
+    $("#hist-mean").textContent = stats.mean.toFixed(0);
+    $("#hist-std").textContent = stats.std.toFixed(1);
+    $("#hist-clip").textContent = stats.clip.toFixed(1) + "%";
+  }
+
+  function drawWaveform(colsR, colsG, colsB, colsL, peakIre, floorIre, snrDb) {
+    const c = $("#wave-canvas");
+    const ctx = syncCanvasSize(c);
+    if (!ctx) return;
+    const W = c.width, H = c.height;
+
+    ctx.fillStyle = "#04070b";
+    ctx.fillRect(0, 0, W, H);
+
+    const ireLines = [92, 75, 50, 25, 7.5];
+    ctx.lineWidth = 1;
+    for (const ire of ireLines) {
+      const y = H - (ire / 100) * H;
+      ctx.strokeStyle = ire === 92 ? "rgba(255,92,92,0.45)" : ire === 7.5 ? "rgba(59,158,255,0.45)" : "rgba(35,47,64,0.55)";
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+
+    const numCols = colsL.length;
+
+    if (State.waveMode === "parade") {
+      const channels = [
+        { data: colsR, color: "rgba(255,82,82,0.6)", offset: 0 },
+        { data: colsG, color: "rgba(34,197,94,0.6)", offset: W / 3 },
+        { data: colsB, color: "rgba(59,158,255,0.65)", offset: (W / 3) * 2 }
+      ];
+      const segW = W / 3;
+      ctx.strokeStyle = "rgba(139,152,168,0.28)";
+      ctx.beginPath();
+      ctx.moveTo(segW, 0); ctx.lineTo(segW, H);
+      ctx.moveTo(segW * 2, 0); ctx.lineTo(segW * 2, H);
+      ctx.stroke();
+
+      for (const ch of channels) {
+        ctx.fillStyle = ch.color;
+        for (let x = 0; x < numCols; x++) {
+          const px = ch.offset + (x / numCols) * segW;
+          const samples = ch.data[x];
+          for (let s = 0; s < samples.length; s++) {
+            const py = H - (samples[s] / 255) * H;
+            ctx.fillRect(px, py, Math.max(1.2, segW / numCols), 1.6);
+          }
+        }
+      }
+    } else {
+      for (let x = 0; x < numCols; x++) {
+        const px = (x / numCols) * W;
+        const samples = colsL[x];
+        for (let s = 0; s < samples.length; s++) {
+          const ire = (samples[s] / 255) * 100;
+          const py = H - (ire / 100) * H;
+          if (ire > 92) ctx.fillStyle = "rgba(255,100,60,0.8)";
+          else if (ire < 7.5) ctx.fillStyle = "rgba(59,158,255,0.7)";
+          else ctx.fillStyle = "rgba(0,212,170,0.52)";
+          ctx.fillRect(px, py, Math.max(1.5, W / numCols), 1.6);
+        }
+      }
+    }
+
+    State.lastWaveStats = { peak: Math.round(peakIre), floor: Math.round(floorIre), snr: snrDb };
+    $("#wave-peak").textContent = Math.round(peakIre);
+    $("#wave-floor").textContent = Math.round(floorIre);
+    $("#wave-snr").textContent = snrDb.toFixed(1) + "dB";
+  }
+
+  function fromCanvas(canvasEl) {
+    try {
+      tctx.drawImage(canvasEl, 0, 0, SW, SH);
+      const data = tctx.getImageData(0, 0, SW, SH).data;
+
+      const histR = new Uint32Array(256);
+      const histG = new Uint32Array(256);
+      const histB = new Uint32Array(256);
+      const histL = new Uint32Array(256);
+
+      let sumL = 0, sumSqL = 0, clipCount = 0;
+      const total = SW * SH;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        const l = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+        histR[r]++; histG[g]++; histB[b]++; histL[l]++;
+        sumL += l;
+        sumSqL += l * l;
+        if (l <= 3 || l >= 252) clipCount++;
+      }
+
+      const mean = sumL / total;
+      const std = Math.sqrt(Math.max(0, sumSqL / total - mean * mean));
+      const clip = (clipCount / total) * 100;
+
+      const numCols = 80;
+      const colsR = [], colsG = [], colsB = [], colsL = [];
+      let minL = 255, maxL = 0;
+
+      for (let c = 0; c < numCols; c++) {
+        const x = Math.min(SW - 1, Math.floor((c / numCols) * SW));
+        const sr = [], sg = [], sb = [], sl = [];
+        for (let y = 0; y < SH; y += 5) {
+          const idx = (y * SW + x) * 4;
+          const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+          const l = 0.299 * r + 0.587 * g + 0.114 * b;
+          sr.push(r); sg.push(g); sb.push(b); sl.push(l);
+          if (l < minL) minL = l;
+          if (l > maxL) maxL = l;
+        }
+        colsR.push(sr); colsG.push(sg); colsB.push(sb); colsL.push(sl);
+      }
+
+      const noiseVal = Math.max(0.8, State.metrics.noise || 1.2);
+      const snrDb = clamp(20 * Math.log10(Math.max(12, mean) / noiseVal), 6, 48);
+
+      drawHistogram(histR, histG, histB, histL, { mean, std, clip });
+      drawWaveform(colsR, colsG, colsB, colsL, (maxL / 255) * 100, (minL / 255) * 100, snrDb);
+    } catch (e) {}
+  }
+
+  function fromScenario(now) {
+    const m = State.metrics;
+    const exp = m.exposure != null ? m.exposure : 0.75;
+    const contrast = m.contrast != null ? m.contrast : 70;
+    const noise = m.noise != null ? m.noise : 2.5;
+    const isFire = State.fireDetected || State.currentScn?.id === "emergency";
+
+    const center = clamp(exp * 245, 12, 248);
+    const spread = clamp(contrast * 0.55 + 10, 12, 68);
+    const histR = new Float32Array(256);
+    const histG = new Float32Array(256);
+    const histB = new Float32Array(256);
+    const histL = new Float32Array(256);
+
+    const rShift = isFire ? 34 : 4;
+    const bShift = isFire ? -26 : -3;
+
+    for (let i = 0; i < 256; i++) {
+      const gauss = (x, mu, sig) => Math.exp(-0.5 * Math.pow((x - mu) / sig, 2));
+      const ripple = 1 + 0.08 * Math.sin(i * 0.18 + now / 350);
+      histR[i] = gauss(i, clamp(center + rShift, 5, 252), spread) * 100 * ripple;
+      histG[i] = gauss(i, center, spread * 0.96) * 100 * ripple;
+      histB[i] = gauss(i, clamp(center + bShift, 5, 250), spread * 0.92) * 100 * ripple;
+      histL[i] = (histR[i] * 0.3 + histG[i] * 0.59 + histB[i] * 0.11);
+    }
+
+    const clip = clamp((center > 225 ? (center - 225) * 0.9 : 0) + (center < 28 ? (28 - center) * 0.8 : 0), 0, 45);
+    drawHistogram(histR, histG, histB, histL, { mean: center, std: spread * 0.75, clip });
+
+    const numCols = 80;
+    const colsR = [], colsG = [], colsB = [], colsL = [];
+    let minL = 255, maxL = 0;
+
+    for (let c = 0; c < numCols; c++) {
+      const u = c / numCols;
+      const baseWave = center + Math.sin(u * Math.PI * 3 + now / 500) * (spread * 0.65);
+      const sr = [], sg = [], sb = [], sl = [];
+      for (let s = 0; s < 18; s++) {
+        const jitter = (Math.sin(c * 13.7 + s * 7.3 + now / 60) * noise * 2.2);
+        const l = clamp(baseWave + jitter + (s - 9) * (spread * 0.06), 0, 255);
+        const r = clamp(l + rShift, 0, 255);
+        const g = clamp(l, 0, 255);
+        const b = clamp(l + bShift, 0, 255);
+        sr.push(r); sg.push(g); sb.push(b); sl.push(l);
+        if (l < minL) minL = l;
+        if (l > maxL) maxL = l;
+      }
+      colsR.push(sr); colsG.push(sg); colsB.push(sb); colsL.push(sl);
+    }
+
+    const snrDb = clamp(20 * Math.log10(Math.max(12, center) / Math.max(0.8, noise)), 6, 46);
+    drawWaveform(colsR, colsG, colsB, colsL, (maxL / 255) * 100, (minL / 255) * 100, snrDb);
+  }
+
+  return { fromCanvas, fromScenario };
+})();
+
+/* ============================================================
+   FIRE & SMOKE DETECTION (WHITE-CORE + ANTI-VEST + SPATIAL BBOX)
+   ============================================================ */
+function detectFireAndSmoke(canvasEl){
+  try{
+    const w=160, h=120;
+    const tmp=detectFireAndSmoke.tmp||(detectFireAndSmoke.tmp=document.createElement("canvas"));
+    tmp.width=w; tmp.height=h;
+    const tctx=tmp.getContext("2d", { willReadFrequently: true });
+    tctx.drawImage(canvasEl, 0, 0, w, h);
+    const data=tctx.getImageData(0,0,w,h).data;
+    const p=State.profile;
+    
+    const total = w * h;
+    const clsMap = new Uint8Array(total); // 0: bg, 1: orange flame rim, 2: white-hot core candidate, 3: smoke
+    const currGray = new Uint8Array(total);
+    const prevGray = State.prevSmokeGray;
+
+    let smokePx=0, movingSmokePx=0;
+    let sMinX=w, sMinY=h, sMaxX=0, sMaxY=0;
+
+    // Pass 1: Classify pixels into Flame Rim, White-Hot Core Candidate, or Smoke
+    for(let y=0; y<h; y++){
+      for(let x=0; x<w; x++){
+        const idx = y * w + x;
+        const di = idx * 4;
+        const r=data[di], g=data[di+1], b=data[di+2];
+        const max=Math.max(r,g,b), min=Math.min(r,g,b);
+        const chroma = max - min;
+        const sat = max === 0 ? 0 : chroma / max;
+        const val = max / 255;
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) | 0;
+        currGray[idx] = lum;
+
+        // 1. Saturated orange/amber flame rim
+        if(r > p.fireRedMin && r > g * p.fireRG && r > b * p.fireRB && sat > p.fireSatMin && val > p.fireValMin){
+          clsMap[idx] = 1;
+        }
+        // 2. White-hot flame core candidate (Video 1 lighter flame core)
+        else if(val > 0.90 && sat < 0.32 && r >= g && g >= b - 20){
+          clsMap[idx] = 2;
+        }
+        // 3. Smoke pixel (white/gray & warm factory-lit cream plumes)
+        else if(sat < p.smokeSatMax && chroma < 72 && val > p.smokeValMin && val < p.smokeValMax){
+          clsMap[idx] = 3;
+          smokePx++;
+          if(x < sMinX) sMinX = x;
+          if(x > sMaxX) sMaxX = x;
+          if(y < sMinY) sMinY = y;
+          if(y > sMaxY) sMaxY = y;
+
+          if(prevGray && prevGray.length === total){
+            if(Math.abs(lum - prevGray[idx]) > 5) movingSmokePx++;
+          }
+        }
+      }
+    }
+
+    // Pass 2: Promote White-Hot Core candidates ONLY if adjacent (within 2px) to an Orange Flame Rim
+    // Also track dynamic pixel-level luminance flicker inside the fire mask to reject static orange safety vests!
+    let firePx = 0, corePx = 0, movingFirePx = 0;
+    let fMinX=w, fMinY=h, fMaxX=0, fMaxY=0;
+
+    for(let y=0; y<h; y++){
+      for(let x=0; x<w; x++){
+        const idx = y * w + x;
+        const c = clsMap[idx];
+        let isFire = (c === 1);
+
+        if(c === 2){
+          for(let dy=-2; dy<=2 && !isFire; dy++){
+            const ny = y + dy;
+            if(ny < 0 || ny >= h) continue;
+            for(let dx=-2; dx<=2; dx++){
+              const nx = x + dx;
+              if(nx >= 0 && nx < w && clsMap[ny * w + nx] === 1){
+                isFire = true;
+                corePx++;
+                break;
+              }
+            }
+          }
+        }
+
+        if(isFire){
+          firePx++;
+          if(x < fMinX) fMinX = x;
+          if(x > fMaxX) fMaxX = x;
+          if(y < fMinY) fMinY = y;
+          if(y > fMaxY) fMaxY = y;
+
+          if(prevGray && prevGray.length === total){
+            if(Math.abs(currGray[idx] - prevGray[idx]) > 6) movingFirePx++;
+          }
+        }
+      }
+    }
+
+    State.prevSmokeGray = currGray;
+
+    const fireRatio = firePx / total;
+    const smokeRatio = smokePx / total;
+    const movingSmokeRatio = movingSmokePx / total;
+    const movingFireRatio = movingFirePx / total;
+    State.lastFireRatio = fireRatio;
+    State.lastSmokeRatio = smokeRatio;
+    
+    State.fireHistory.push(fireRatio);
+    State.smokeHistory.push(smokeRatio);
+    if(State.fireHistory.length > 10) State.fireHistory.shift();
+    if(State.smokeHistory.length > 10) State.smokeHistory.shift();
+    
+    // Anti-orange-vest & anti-static-beacon validation:
+    // Real fire either has an incandescent white-hot core (corePx >= 2) OR active flame flicker/luminance shimmer
+    const recentFire = State.fireHistory.slice(-6);
+    const meanF = recentFire.reduce((a,b)=>a+b,0) / Math.max(1, recentFire.length);
+    const stdF = Math.sqrt(recentFire.reduce((a,b)=>a+(b-meanF)**2,0) / Math.max(1, recentFire.length));
+    const hasFlameDynamics = (corePx >= 2 && stdF > 0.0004) || stdF > 0.0008 || (movingFireRatio > fireRatio * 0.14 && fireRatio > 0.015);
+
+    const fireFrames = State.fireHistory.filter(r => r > p.fireRatioMin).length;
+    const fireDetected = State.manualFireTest || (fireFrames >= 3 && fireRatio > p.fireRatioMin && hasFlameDynamics);
+    
+    const hasBillowingMotion = movingSmokeRatio > 0.018;
+    const effectiveSmokeMin = hasBillowingMotion ? p.smokeRatioMin : Math.max(p.smokeRatioMin * 2.6, 0.26);
+    const smokeFrames = State.smokeHistory.filter(r => r > effectiveSmokeMin).length;
+    const smokeDetected = smokeFrames >= 2 && smokeRatio > effectiveSmokeMin && !fireDetected;
+
+    // Store normalized bounding boxes & sync 3D X-coordinate
+    if(fireDetected && fMaxX >= fMinX && fMaxY >= fMinY){
+      State.fireBox = { minX: fMinX/w, minY: fMinY/h, maxX: (fMaxX+1)/w, maxY: (fMaxY+1)/h };
+      if(fireGroup){
+        const cx = (State.fireBox.minX + State.fireBox.maxX) * 0.5;
+        fireGroup.position.x = (cx - 0.5) * 6.5;
+      }
+    } else {
+      State.fireBox = null;
+    }
+
+    if(smokeDetected && sMaxX >= sMinX && sMaxY >= sMinY){
+      State.smokeBox = { minX: sMinX/w, minY: sMinY/h, maxX: (sMaxX+1)/w, maxY: (sMaxY+1)/h };
+      if(smokeGroup){
+        const cx = (State.smokeBox.minX + State.smokeBox.maxX) * 0.5;
+        smokeGroup.position.x = (cx - 0.5) * 6.5;
+      }
+    } else {
+      State.smokeBox = null;
+    }
+    
+    const prevFire = State.fireDetected;
+    const prevSmoke = State.smokeDetected;
+    State.fireDetected = fireDetected;
+    State.smokeDetected = smokeDetected;
+    
+    if(fireDetected && !prevFire){
+      const pctStr = (Math.max(fireRatio,0.012)*100).toFixed(1);
+      const snapId = captureIncidentSnapshot("PHÁT HIỆN LỬA", `Mật độ lửa ${pctStr}%, lõi nhiệt=${corePx}px`);
+      Log.fire(`🔥 PHÁT HIỆN LỬA! Tỷ lệ: ${pctStr}%`, snapId);
+      toast("🔥 PHÁT HIỆN LỬA — BÁO ĐỘNG KHẨN CẤP", "fire");
+      SoundAlarm.playAlert("danger");
+      triggerFireResponse(true);
+    } else if(!fireDetected && prevFire){
+      Log.ok("Lửa đã tắt.");
+      triggerFireResponse(false);
+    }
+    
+    if(smokeDetected && !prevSmoke){
+      const pctStr = (smokeRatio*100).toFixed(1);
+      const snapId = captureIncidentSnapshot("CẢNH BÁO KHÓI", `Mật độ khói ${pctStr}%`);
+      Log.warn(`💨 Phát hiện khói bốc lên! Mật độ: ${pctStr}%`, snapId);
+      toast("💨 CẢNH BÁO KHÓI — KIỂM TRA KHU VỰC", "warn");
+      SoundAlarm.playAlert("warn");
+      triggerSmokeResponse(true);
+    } else if(!smokeDetected && prevSmoke){
+      Log.info("Khói đã tan.");
+      triggerSmokeResponse(false);
+    }
+    
+    updateDetectionUI(State.manualFireTest ? Math.max(fireRatio, 0.13) : fireRatio, smokeRatio);
+  }catch(e){}
+}
+
+function triggerFireResponse(active){
+  if(fireGroup) fireGroup.visible = active;
+  $("#fire-overlay").classList.toggle("active", active);
+  $("#webcam-wrap").classList.toggle("fire-active", active);
+  $("#viewport").classList.toggle("fire-active", active);
+  $("#panel-left").classList.toggle("fire-border", active);
+  $("#panel-center").classList.toggle("fire-border", active);
+  
+  if(active){
+    $("#hud-fire").textContent = "CÓ";
+    $("#hud-line-fire").className = "line fire";
+    $("#btn-fire-test").textContent = "🔥 Tắt Test Fire";
+    $("#btn-trigger-fire").textContent = "🔥 Tắt cháy";
+    if(State.mode !== "scenario"){
+      applyScenarioVisuals(SCENARIOS[7], 1, performance.now());
+    }
+  } else {
+    $("#hud-fire").textContent = "Không";
+    $("#hud-line-fire").className = "line";
+    $("#btn-fire-test").textContent = "🔥 Test Fire";
+    $("#btn-trigger-fire").textContent = "🔥 Báo cháy";
+    if(State.mode !== "scenario"){
+      applyScenarioVisuals(SCENARIOS[0], 0, performance.now());
+    }
+  }
+}
+
+function triggerSmokeResponse(active){
+  if(smokeGroup) smokeGroup.visible = active;
+  $("#webcam-wrap").classList.toggle("smoke-active", active && !State.fireDetected);
+  $("#viewport").classList.toggle("smoke-active", active && !State.fireDetected);
+  $("#panel-left").classList.toggle("smoke-border", active && !State.fireDetected);
+  $("#panel-center").classList.toggle("smoke-border", active && !State.fireDetected);
+
+  if(active){
+    $("#hud-smoke").textContent = "CÓ";
+    $("#hud-line-smoke").className = "line warn";
+  } else {
+    $("#hud-smoke").textContent = "Không";
+    $("#hud-line-smoke").className = "line";
+  }
+}
+
+function updateDetectionUI(fireRatio, smokeRatio){
+  const df=$("#det-fire");
+  if(State.fireDetected){
+    df.textContent = `${Math.max(1, Math.round(fireRatio*100))}%`;
+    df.classList.add("hot");
+  } else {
+    df.textContent = "Không";
+    df.classList.remove("hot");
+  }
+  
+  const ds=$("#det-smoke");
+  if(State.smokeDetected){
+    ds.textContent = `${Math.max(1, Math.round(smokeRatio*100))}%`;
+    ds.classList.add("hot");
+  } else {
+    ds.textContent = "Không";
+    ds.classList.remove("hot");
+  }
+  
+  $("#det-light").textContent = State.metrics.exposure != null ? `${Math.round(State.metrics.exposure*100)}%` : "—";
+  $("#det-noise").textContent = State.metrics.noise != null ? State.metrics.noise.toFixed(1) : "—";
+}
+
+/* ============================================================
+   SCENARIO CLASSIFICATION
+   ============================================================ */
+function classifyScenario(){
+  if(State.mode === "scenario") return;
+  if(State.metrics.piqe_fast == null) return;
+  
+  const m = State.metrics;
+  const trend = analyzeTrend();
+  const extras = {
+    fire: State.fireDetected,
+    smoke: State.smokeDetected,
+    fall: State.analysis?.fall || false,
+    stoop: State.analysis?.valid && State.analysis?.posture === "stoop"
+  };
+  
+  let bestMatch = null;
+  let bestPriority = -1;
+  
+  for(const [id, scenario] of Object.entries(SCENARIO_KNOWLEDGE)){
+    try {
+      if(scenario.test(m, trend, extras) && scenario.priority > bestPriority){
+        bestMatch = { id, ...scenario };
+        bestPriority = scenario.priority;
+      }
+    } catch(e) {}
+  }
+  
+  if(!bestMatch){
+    bestMatch = { id: "normal", ...SCENARIO_KNOWLEDGE.normal };
+  }
+  
+  const prev = State.detected;
+  State.detected = bestMatch;
+  updateClassificationUI(bestMatch);
+  
+  if(!prev || prev.id !== bestMatch.id){
+    const level = bestMatch.level === "danger" ? "fire" : bestMatch.level === "warn" ? "warn" : "ok";
+    Log[level](`Nhận diện: ${bestMatch.icon} ${bestMatch.name}`);
+  }
+}
+
+function analyzeTrend(){
+  if(State.metricsHistory.length < 5) return null;
+  const recent = State.metricsHistory.slice(-5);
+  const first = recent[0];
+  const last = recent[recent.length - 1];
+  const piqeDelta = (last.piqe_fast || 0) - (first.piqe_fast || 0);
+  const contrastDelta = (last.contrast || 0) - (first.contrast || 0);
+  return {
+    declining: piqeDelta > 5 && contrastDelta < -3,
+    recovering: piqeDelta < -5 && contrastDelta > 3,
+  };
+}
+
+function updateClassificationUI(detected){
+  const card = $("#detect-card");
+  const main = $("#detect-main");
+  const conf = $("#detect-confidence");
+  
+  card.classList.remove("safe", "warn", "danger");
+  main.classList.remove("safe", "warn", "danger");
+  
+  card.classList.add(detected.level);
+  main.classList.add(detected.level);
+  
+  main.textContent = `${detected.icon} ${detected.name.toUpperCase()}`;
+  conf.textContent = `${computeConfidence(detected)}%`;
+}
+
+function computeConfidence(detected){
+  if(detected.level === "danger") return 98;
+  if(detected.id === "smoke") return clamp(Math.round(82 + State.lastSmokeRatio * 45), 84, 97);
+  if(detected.id === "ergonomic_hazard") return clamp(Math.round((State.analysis?.visibility || 0.85) * 100), 78, 96);
+  if(detected.level === "warn") return 86;
+  const m = State.metrics;
+  let score = 96;
+  if(m.exposure != null && (m.exposure < 0.4 || m.exposure > 0.85)) score -= 8;
+  if(m.noise != null && m.noise > 5) score -= 5;
+  return clamp(score, 74, 99);
+}
+
+/* ============================================================
+   POSE ANALYSIS (VISIBILITY GATING + DT-NORMALIZED FALL VELOCITY)
+   ============================================================ */
+function analyzePose(landmarks,worldLandmarks){
+  if(!landmarks||landmarks.length<29) return{valid:false,posture:"unknown",fall:false,ergoScore:0,visibility:0};
+  
+  const coreIdx = [11, 12, 23, 24];
+  const vis = coreIdx.reduce((acc, idx) => acc + (landmarks[idx]?.visibility ?? 1), 0) / coreIdx.length;
+  if(vis < 0.45){
+    return { valid:false, posture:"unknown", fall:false, ergoScore:0, visibility:vis };
+  }
+
+  const angle3D=(a,b,c)=>{
+    const ba={x:a.x-b.x,y:a.y-b.y,z:a.z-b.z};
+    const bc={x:c.x-b.x,y:c.y-b.y,z:c.z-b.z};
+    const dot=ba.x*bc.x+ba.y*bc.y+ba.z*bc.z;
+    const magA=Math.sqrt(ba.x**2+ba.y**2+ba.z**2);
+    const magC=Math.sqrt(bc.x**2+bc.y**2+bc.z**2);
+    if(magA*magC===0) return 180;
+    return Math.acos(Math.max(-1,Math.min(1,dot/(magA*magC))))*180/Math.PI;
+  };
+  
+  const wl=worldLandmarks||landmarks;
+  const knee=(angle3D(wl[23],wl[25],wl[27])+angle3D(wl[24],wl[26],wl[28]))/2;
+  const back=(angle3D(wl[11],wl[23],wl[25])+angle3D(wl[12],wl[24],wl[26]))/2;
+  
+  const wsm={x:(wl[11].x+wl[12].x)/2,y:(wl[11].y+wl[12].y)/2,z:(wl[11].z+wl[12].z)/2};
+  const whm={x:(wl[23].x+wl[24].x)/2,y:(wl[23].y+wl[24].y)/2,z:(wl[23].z+wl[24].z)/2};
+  const t={x:wsm.x-whm.x,y:-(wsm.y-whm.y),z:wsm.z-whm.z};
+  const len=Math.sqrt(t.x**2+t.y**2+t.z**2)||1;
+  const lean=Math.acos(Math.max(-1,Math.min(1,t.y/len)))*180/Math.PI;
+
+  const yaw = Math.atan2(-(wl[11].z - wl[12].z), wl[11].x - wl[12].x);
+  
+  let posture="standing";
+  if(back<125 && knee>140) posture="stoop";
+  else if(knee<120 && back>140) posture="squat";
+  else if(knee<140 && back<140) posture="partial";
+  
+  const now = performance.now();
+  const nose=landmarks[0];
+  const dtSec = State.lastNoseTime ? Math.max(0.016, (now - State.lastNoseTime) / 1000) : 0.033;
+  const noseVelPerSec = (State.lastNoseY !== null && dtSec < 0.5) ? (nose.y - State.lastNoseY) / dtSec : 0;
+  State.lastNoseY = nose.y;
+  State.lastNoseTime = now;
+
+  const sm={x:(landmarks[11].x+landmarks[12].x)/2,y:(landmarks[11].y+landmarks[12].y)/2};
+  const hm={x:(landmarks[23].x+landmarks[24].x)/2,y:(landmarks[23].y+landmarks[24].y)/2};
+  const torsoVec={x:sm.x-hm.x,y:sm.y-hm.y};
+  const horizontal=Math.abs(torsoVec.y)<Math.abs(torsoVec.x)*.45;
+  const fall=(nose.y>.78 && horizontal)||(noseVelPerSec>1.45 && nose.y>.65);
+  
+  let ergoScore=100;
+  if(posture==="stoop") ergoScore=30;
+  else if(posture==="partial") ergoScore=60;
+  else if(posture==="squat") ergoScore=90;
+  if(fall) ergoScore=0;
+  
+  return{valid:true,posture,back,knee,lean,yaw,fall,ergoScore,visibility:vis,landmarks,worldLandmarks};
+}
+
+function updatePostureUI(a){
+  $("#pose-conf").textContent = a.visibility ? `${Math.round(a.visibility * 100)}%` : "—";
+  if(!a.valid){
+    $("#posture-label").textContent = "ĐANG DÒ KHỚP…";
+    return;
+  }
+  const el=$("#posture-label");
+  const map={standing:["ĐỨNG THẲNG","ok"],squat:["SQUAT (tốt)","warn"],stoop:["STOOP (xấu)","err"],partial:["CÚI MỘT PHẦN","warn"],unknown:["—",""]};
+  const [txt,cls]=map[a.posture]||["—",""];
+  el.textContent=txt;
+  el.parentElement.className="posture-line "+cls;
+  $("#back-angle").textContent=a.back?`${a.back.toFixed(0)}°`:"—";
+  $("#knee-angle").textContent=a.knee?`${a.knee.toFixed(0)}°`:"—";
+  const scoreEl=$("#ergo-score");
+  scoreEl.textContent=`${a.ergoScore}/100`;
+  scoreEl.parentElement.className="posture-line "+(a.ergoScore<40?"err":a.ergoScore<70?"warn":"ok");
+  const fallEl=$("#fall-status");
+  fallEl.textContent=a.fall?"⚠ CÓ":"Không";
+  fallEl.parentElement.className="posture-line "+(a.fall?"err":"ok");
+}
+
+function syncWorkerToPose(a){
+  if(!workers[0]||!a.worldLandmarks||!a.valid) return;
+  const w=workers[0];
+  const wl=a.worldLandmarks;
+  
+  const targetBend = clamp(a.lean, 0, 95) * Math.PI / 180;
+  State.smoothedBend += (targetBend - State.smoothedBend) * 0.28;
+  State.smoothedYaw += (a.yaw - State.smoothedYaw) * 0.22;
+
+  w.group.rotation.y = State.smoothedYaw;
+  w.upperBody.rotation.x = State.smoothedBend;
+  w.group.rotation.x = a.fall ? Math.PI * 0.48 : 0;
+  
+  const kneeBend=Math.max(0,180-a.knee)*Math.PI/180;
+  w.legL.rotation.x=kneeBend*.65;
+  w.legR.rotation.x=kneeBend*.65;
+  w.group.position.y = a.posture === "squat" ? -0.28 : 0;
+  
+  const angle3D=(a1,b1,c1)=>{
+    const ba={x:a1.x-b1.x,y:a1.y-b1.y,z:a1.z-b1.z};
+    const bc={x:c1.x-b1.x,y:c1.y-b1.y,z:c1.z-b1.z};
+    const dot=ba.x*bc.x+ba.y*bc.y+ba.z*bc.z;
+    const mA=Math.sqrt(ba.x**2+ba.y**2+ba.z**2);
+    const mC=Math.sqrt(bc.x**2+bc.y**2+bc.z**2);
+    if(mA*mC===0) return 0;
+    return Math.PI-Math.acos(Math.max(-1,Math.min(1,dot/(mA*mC))));
+  };
+  w.armL.rotation.x=angle3D(wl[11],wl[13],wl[15])*.8;
+  w.armR.rotation.x=angle3D(wl[12],wl[14],wl[16])*.8;
+}
+
+/* ============================================================
+   IQA FROM CANVAS
+   ============================================================ */
+function computeIQAFromCanvas(canvasEl){
+  try{
+    const w=160,h=120;
+    const tmp=computeIQAFromCanvas.tmp||(computeIQAFromCanvas.tmp=document.createElement("canvas"));
+    tmp.width=w;tmp.height=h;
+    const tctx=tmp.getContext("2d");
+    tctx.drawImage(canvasEl,0,0,w,h);
+    const data=tctx.getImageData(0,0,w,h).data;
+    
+    const gray=new Float32Array(w*h);
+    let sum=0;
+    for(let i=0;i<data.length;i+=4){
+      const g=.299*data[i]+.587*data[i+1]+.114*data[i+2];
+      gray[i/4]=g;sum+=g;
+    }
+    const mean=sum/gray.length;
+    
+    let vr=0;
+    for(let i=0;i<gray.length;i++){const d=gray[i]-mean;vr+=d*d;}
+    const contrast=Math.sqrt(vr/gray.length);
+    
+    let ls=0,lsq=0,lc=0;
+    for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+      const i=y*w+x;
+      const lap=-4*gray[i]+gray[i-1]+gray[i+1]+gray[i-w]+gray[i+w];
+      ls+=lap;lsq+=lap*lap;lc++;
+    }
+    const lmean=ls/lc;
+    const blur=Math.max(0,lsq/lc-lmean*lmean);
+    
+    let ns=0,nc=0;
+    for(let y=1;y<h-1;y+=2)for(let x=1;x<w-1;x+=2){
+      const i=y*w+x;
+      const avg=(gray[i-1]+gray[i+1]+gray[i-w]+gray[i+w])/4;
+      ns+=Math.abs(gray[i]-avg);nc++;
+    }
+    const noise=ns/nc;
+    
+    const exposure=mean/255;
+    const piqe=clamp(100-contrast*1.2+noise*3,0,100);
+    
+    return{
+      piqe_fast:piqe,
+      piqe_full:clamp(piqe*1.1,0,100),
+      blur:clamp(blur,0,500),
+      noise:clamp(noise,0,20),
+      contrast:clamp(contrast,0,100),
+      exposure:clamp(exposure,0,1)
+    };
+  }catch(e){return null;}
+}
+
+/* ============================================================
+   METRICS UI
+   ============================================================ */
+function applyMetrics(m){
+  Object.assign(State.metrics,m);
+  const ranges={piqe_fast:[0,100],piqe_full:[0,100],blur:[0,500],noise:[0,20],contrast:[0,100],exposure:[0,1]};
+  for(const k of Object.keys(m)){
+    const el=$(`.metric[data-k="${k}"]`);
+    if(!el) continue;
+    const val=m[k];
+    const [lo,hi]=ranges[k];
+    if(!Number.isFinite(val)){
+      el.querySelector(".value").textContent="—";
+      el.querySelector(".bar>i").style.width="0%";
+      continue;
+    }
+    el.querySelector(".value").textContent=k==="exposure"?val.toFixed(2):val.toFixed(1);
+    const pct=clamp((val-lo)/(hi-lo)*100,0,100);
+    el.querySelector(".bar>i").style.width=pct+"%";
+    el.classList.remove("warn","err");
+    if(k==="piqe_fast"||k==="piqe_full"||k==="noise"){
+      if(pct>70) el.classList.add("err");
+      else if(pct>45) el.classList.add("warn");
+    } else if(k==="blur"||k==="contrast"||k==="exposure"){
+      if(pct<25) el.classList.add("err");
+      else if(pct<55) el.classList.add("warn");
+    }
+  }
+  if(State.mode==="scenario"){
+    $("#det-light").textContent = m.exposure != null ? `${Math.round(m.exposure*100)}%` : "—";
+    $("#det-noise").textContent = m.noise != null ? m.noise.toFixed(1) : "—";
+  }
+}
+
+/* ============================================================
+   SCENARIO INTERPOLATION & HUD
+   ============================================================ */
+function interpolate(kfs,t){
+  if(!kfs.length) return null;
+  if(t<=kfs[0].t) return {...kfs[0]};
+  const last=kfs[kfs.length-1];
+  if(t>=last.t) return {...last};
+  for(let i=0;i<kfs.length-1;i++){
+    const a=kfs[i],b=kfs[i+1];
+    if(t>=a.t&&t<=b.t){
+      const f=(t-a.t)/(b.t-a.t);
+      const metrics={};
+      for(const k of Object.keys(a.metrics)) metrics[k]=a.metrics[k]+(b.metrics[k]-a.metrics[k])*f;
+      return{people:Math.round(a.people+(b.people-a.people)*f),metrics};
+    }
+  }
+  return null;
+}
+
+function computeDanger(){
+  const m=State.metrics;
+  let s=0,n=0;
+  if(Number.isFinite(m.piqe_fast)){s+=clamp(m.piqe_fast/100,0,1);n++;}
+  if(Number.isFinite(m.noise)){s+=clamp(m.noise/20,0,1);n++;}
+  if(Number.isFinite(m.blur)){s+=1-clamp(m.blur/300,0,1);n++;}
+  if(State.fireDetected || State.analysis?.fall) return 1.0;
+  if(State.smokeDetected) return Math.max(n?s/n:0, 0.72);
+  if(State.analysis?.valid && State.analysis?.posture === "stoop") return Math.max(n?s/n:0, 0.68);
+  return n?s/n:0;
+}
+
+function updateHud(){
+  const danger=computeDanger();
+  const isStoop = State.analysis?.valid && State.analysis?.posture === "stoop";
+  const st=State.fireDetected?"🚨 BÁO CHÁY":
+           State.analysis?.fall?"🚨 TÉ NGÃ":
+           State.smokeDetected?"💨 CÓ KHÓI":
+           isStoop?"⚠️ CÚI GẬP LƯNG":
+           danger>.6?"CẢNH BÁO":danger>.35?"CHÚ Ý":"AN TOÀN";
+  const cls=State.fireDetected||State.analysis?.fall?"fire":
+            State.smokeDetected||isStoop?"warn":
+            danger>.6?"err":danger>.35?"warn":"ok";
+  $("#hud-status").textContent=st;
+  $("#hud-line-status").className="line "+cls;
+  $("#hud-danger").textContent=Math.round(danger*100)+"%";
+  $("#hud-line-danger").className="line "+cls;
+}
+
+/* ============================================================
+   EXPORT REAL-TIME SCADA / PYTHON TELEMETRY PACKET
+   ============================================================ */
+function copyTelemetryJSON(){
+  const packet = {
+    system: "ECHO_MOVE_v28.0",
+    timestamp: new Date().toISOString(),
+    mode: State.mode,
+    source: State.videoName,
+    scenario: State.detected ? State.detected.id : State.currentScn?.id,
+    hazards: {
+      fire: State.fireDetected,
+      fireRatio: Number(State.lastFireRatio.toFixed(4)),
+      smoke: State.smokeDetected,
+      smokeRatio: Number(State.lastSmokeRatio.toFixed(4)),
+      fall: State.analysis?.fall || false,
+      stoop: State.analysis?.posture === "stoop",
+      ergoScore: State.analysis?.ergoScore ?? null
+    },
+    iqa: State.metrics,
+    waveformIRE: State.lastWaveStats,
+    calibratedProfile: State.profile
+  };
+  const str = JSON.stringify(packet, null, 2);
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(str).then(()=>{
+      Log.ok("📡 Đã sao chép gói Telemetry JSON (sẵn sàng cho Python/MATLAB/SCADA).");
+      toast("Đã copy gói Telemetry JSON vào Clipboard", "ok");
+    }).catch(()=>downloadTelemetryFallback(str));
+  } else {
+    downloadTelemetryFallback(str);
+  }
+}
+
+function downloadTelemetryFallback(str){
+  const blob = new Blob([str], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "echo_move_telemetry.json";
+  a.click();
+  URL.revokeObjectURL(url);
+  toast("Đã tải xuống echo_move_telemetry.json", "ok");
+}
+
+/* ============================================================
+   MAIN ANIMATION LOOP
+   ============================================================ */
+function loop(now){
+  requestAnimationFrame(loop);
+  if(!renderer||!scene||!camera) return;
+  const dt=Math.min(100,now-lastT);lastT=now;
+  
+  if(needsResize){
+    needsResize=false;
+    const cw=viewport.clientWidth||640,ch=viewport.clientHeight||480;
+    renderer.setSize(cw,ch,false);
+    camera.aspect=cw/ch;camera.updateProjectionMatrix();
+  }
+  
+  if(!State.paused){
+    if(State.mode==="scenario"){
+      const scn=State.currentScn;
+      if(State.playing){
+        State.time+=dt*State.speed;
+        if(State.time>=scn.duration){
+          if(State.loop) State.time=0;
+          else{State.time=scn.duration;State.playing=false;}
+        }
+      }
+      State.progress=clamp(State.time/scn.duration,0,1);
+      const kf=interpolate(scn.keyframes,State.time);
+      if(kf){
+        State.people=kf.people;
+        applyMetrics(kf.metrics);
+      }
+      if(State.manualFireTest){
+        applyScenarioVisuals(SCENARIOS[7],1,now);
+      } else {
+        applyScenarioVisuals(scn,State.progress,now);
+      }
+      const wColor=getWorkerColor(scn,State.progress);
+      syncWorkers(State.people,wColor);
+      const animSpeed=scn.visual?.animSpeed||1;
+      const broken=scn.visual?.brokenParts && State.progress>.5;
+      for(const w of workers){
+        const phase=now/480*animSpeed+w.phase;
+        const swing=Math.sin(phase);
+        w.upperBody.rotation.x=0;
+        w.armL.rotation.x=swing*.5;
+        w.armR.rotation.x=-swing*.5;
+        w.legL.rotation.x=-swing*.45;
+        w.legR.rotation.x=swing*.45;
+        w.head.rotation.y=Math.sin(phase*.4)*.15;
+        w.group.position.y=Math.abs(Math.sin(phase*2))*.05;
+        if(broken){
+          const chaos=(State.progress-.5)*2;
+          w.armL.rotation.z=chaos*Math.sin(phase*3)*.9;
+          w.armR.rotation.z=chaos*Math.cos(phase*3)*.9;
+          w.head.rotation.z=chaos*Math.sin(phase*2)*.5;
+        }else{
+          w.armL.rotation.z=0;w.armR.rotation.z=0;w.head.rotation.z=0;
+        }
+      }
+      updateParticles();
+
+      if (now - State.lastSignalDraw > 33) {
+        State.lastSignalDraw = now;
+        SignalEngine.fromScenario(now);
+      }
+    } else {
+      syncWorkers(1, 0x3b9eff);
+      if(!State.analysis || !State.analysis.valid){
+        const w=workers[0];
+        if(w){
+          const phase=now/480;
+          w.upperBody.rotation.x=0;
+          w.armL.rotation.x=Math.sin(phase)*.28;
+          w.armR.rotation.x=-Math.sin(phase)*.28;
+        }
+      }
+      if(State.fireDetected || State.analysis?.fall){
+        applyScenarioVisuals(SCENARIOS[7],1,now);
+      } else {
+        applyScenarioVisuals(SCENARIOS[0],0,now);
+      }
+      updateParticles();
+    }
+    
+    updateFireParticles(now);
+    updateSmokeParticles(now);
+    updateHud();
+  }
+  
+  updateCamera();
+  renderer.render(scene,camera);
+  
+  frameCount++;
+  if(now-lastFpsTime>500){
+    $("#tag-fps").textContent=`FPS: ${Math.round(frameCount/((now-lastFpsTime)/1000))}`;
+    frameCount=0;lastFpsTime=now;
+  }
+}
+
+/* ============================================================
+   UI WIRING
+   ============================================================ */
+function setModeButtons(active){
+  $("#btn-mode-live").classList.toggle("active-mode", active==="live");
+  $("#btn-mode-scn").classList.toggle("active-mode", active==="scenario");
+}
+
+function initUI(){
+  const sel=$("#scn-select");
+  for(const s of SCENARIOS){
+    const o=document.createElement("option");
+    o.value=s.id;o.textContent=s.name;
+    sel.appendChild(o);
+  }
+  sel.value=SCENARIOS[0].id;
+  sel.addEventListener("change",e=>{
+    const s=SCENARIOS.find(x=>x.id===e.target.value);
+    if(s){
+      if(State.mode!=="scenario") stopAllInputs(true);
+      startScenario(s);
+    }
+  });
+  
+  $("#btn-cam-start").addEventListener("click",startWebcam);
+  $("#btn-sample-video").addEventListener("click",startSampleVideo);
+  $("#btn-cam-stop").addEventListener("click",()=>stopAllInputs(true));
+  $("#btn-mode-live").addEventListener("click",()=>{
+    if(State.mode==="scenario") startSampleVideo();
+  });
+  $("#btn-mode-scn").addEventListener("click",()=>{
+    stopAllInputs(true);
+    startScenario(State.currentScn || SCENARIOS[0]);
+  });
+
+  const fileInput=$("#video-file-input");
+  $("#btn-video-add").addEventListener("click",()=>fileInput.click());
+  fileInput.addEventListener("change",e=>{
+    const file=e.target.files?.[0];
+    if(file) loadVideoFile(file);
+    fileInput.value="";
+  });
+
+  const profInput=$("#profile-file-input");
+  $("#btn-prof-export").addEventListener("click",()=>VideoTrainer.exportProfileJSON());
+  $("#btn-prof-import").addEventListener("click",()=>profInput.click());
+  profInput.addEventListener("change",e=>{
+    const file=e.target.files?.[0];
+    if(file) VideoTrainer.importProfileJSON(file);
+    profInput.value="";
+  });
+
+  const camWrap=$("#webcam-wrap");
+  camWrap.addEventListener("dragover",e=>{
+    e.preventDefault();
+    camWrap.classList.add("drag-over");
+  });
+  camWrap.addEventListener("dragleave",()=>camWrap.classList.remove("drag-over"));
+  camWrap.addEventListener("drop",e=>{
+    e.preventDefault();
+    camWrap.classList.remove("drag-over");
+    const file=e.dataTransfer?.files?.[0];
+    if(file) loadVideoFile(file);
+  });
+
+  $("#btn-vid-play").addEventListener("click",()=>{
+    const video=$("#video");
+    if(!State.videoReady) return;
+    if(video.paused){
+      video.play();
+      $("#btn-vid-play").textContent="⏸";
+      $("#btn-vid-play").classList.add("active");
+    } else {
+      video.pause();
+      $("#btn-vid-play").textContent="▶";
+      $("#btn-vid-play").classList.remove("active");
+    }
+  });
+  $("#btn-vid-loop").addEventListener("click",()=>{
+    State.videoLoop=!State.videoLoop;
+    $("#video").loop=State.videoLoop;
+    $("#btn-vid-loop").classList.toggle("active",State.videoLoop);
+  });
+  $("#vid-speed").addEventListener("change",e=>{
+    $("#video").playbackRate=parseFloat(e.target.value)||1;
+  });
+  $("#video-seek").addEventListener("input",e=>{
+    const video=$("#video");
+    if(Number.isFinite(video.duration) && video.duration>0){
+      video.currentTime=(parseFloat(e.target.value)/1000)*video.duration;
+      updateVideoTimelineUI();
+    }
+  });
+
+  $("#btn-train-step").addEventListener("click",()=>{
+    VideoTrainer.captureSample($("#train-label").value, false);
+  });
+  $("#btn-train-auto").addEventListener("click",()=>{
+    State.autoTrain=!State.autoTrain;
+    const btn=$("#btn-train-auto");
+    btn.classList.toggle("active",State.autoTrain);
+    btn.textContent=State.autoTrain?"⏹ Dừng học":"⚡ Auto học";
+    if(State.autoTrain){
+      Log.info(`⚡ Bắt đầu tự động huấn luyện nhãn [${$("#train-label").value.toUpperCase()}]…`);
+      toast("Đang tự động thu thập mẫu huấn luyện…","ok");
+    }
+  });
+  $("#btn-train-reset").addEventListener("click",()=>{
+    VideoTrainer.resetProfile();
+  });
+  VideoTrainer.updateTrainUI();
+
+  $("#btn-cam-reset").addEventListener("click",resetCamera);
+  $("#btn-cam-orbit").addEventListener("click",()=>{
+    State.autoOrbit=!State.autoOrbit;
+    $("#btn-cam-orbit").classList.toggle("active-mode",State.autoOrbit);
+  });
+  $("#btn-pause").addEventListener("click",()=>{
+    State.paused=!State.paused;
+    $("#btn-pause").textContent=State.paused?"▶ Tiếp":"⏸ Pause";
+  });
+
+  $("#btn-audio-toggle").addEventListener("click",()=>{
+    State.audioEnabled = !State.audioEnabled;
+    if(State.audioEnabled) SoundAlarm.unlock();
+    const btn = $("#btn-audio-toggle");
+    btn.textContent = State.audioEnabled ? "🔊 Còi: BẬT" : "🔇 Còi: TẮT";
+    btn.classList.toggle("active-mode", State.audioEnabled);
+  });
+
+  $("#btn-gpu-mode").addEventListener("click",()=>{
+    setGpuEcoMode(!State.gpuEcoMode);
+  });
+
+  $("#btn-telemetry-json").addEventListener("click",copyTelemetryJSON);
+  $("#btn-modal-close").addEventListener("click",()=>$("#evidence-modal").hidden=true);
+  $("#evidence-modal").addEventListener("click",e=>{
+    if(e.target.id==="evidence-modal") $("#evidence-modal").hidden=true;
+  });
+
+  $("#btn-wave-luma").addEventListener("click",()=>{
+    State.waveMode="luma";
+    $("#btn-wave-luma").classList.add("active");
+    $("#btn-wave-parade").classList.remove("active");
+    $("#wave-title").textContent="SÓNG (LUMA)";
+    if(State.mode==="scenario") SignalEngine.fromScenario(performance.now());
+  });
+  $("#btn-wave-parade").addEventListener("click",()=>{
+    State.waveMode="parade";
+    $("#btn-wave-parade").classList.add("active");
+    $("#btn-wave-luma").classList.remove("active");
+    $("#wave-title").textContent="SÓNG (RGB PARADE)";
+    if(State.mode==="scenario") SignalEngine.fromScenario(performance.now());
+  });
+  
+  const toggleFireTest = ()=>{
+    SoundAlarm.unlock();
+    State.manualFireTest = !State.manualFireTest;
+    if(State.manualFireTest){
+      State.fireDetected = true;
+      State.fireHistory = [0.14, 0.14, 0.14, 0.14];
+      triggerFireResponse(true);
+      updateDetectionUI(0.13, 0);
+      updateClassificationUI({ id: "emergency", ...SCENARIO_KNOWLEDGE.emergency });
+      const snapId = captureIncidentSnapshot("TEST BÁO CHÁY", "Kích hoạt kiểm thử báo động khẩn cấp");
+      Log.fire("🔥 KÍCH HOẠT BÁO CHÁY (test mode)", snapId);
+      toast("🔥 PHÁT HIỆN LỬA — BÁO ĐỘNG KHẨN CẤP", "fire");
+      SoundAlarm.playAlert("danger");
+    } else {
+      State.fireDetected = false;
+      State.fireHistory = [];
+      State.fireBox = null;
+      triggerFireResponse(false);
+      updateDetectionUI(0, 0);
+      updateClassificationUI({ id: "normal", ...SCENARIO_KNOWLEDGE.normal });
+      Log.ok("Đã tắt chế độ báo cháy thử nghiệm.");
+    }
+  };
+
+  $("#btn-fire-test").addEventListener("click", toggleFireTest);
+  $("#btn-trigger-fire").addEventListener("click", toggleFireTest);
+  
+  document.addEventListener("keydown",e=>{
+    if(e.target.matches("input,select,textarea")) return;
+    if(e.code==="Space"){e.preventDefault();$("#btn-pause").click();}
+    if(e.key==="r"||e.key==="R") resetCamera();
+    if(e.key==="c"||e.key==="C"){if(State.camReady) stopAllInputs(true);else startWebcam();}
+    if(e.key==="v"||e.key==="V"){if(State.sampleReady) stopAllInputs(true);else startSampleVideo();}
+    if(e.key==="f"||e.key==="F"){e.preventDefault();toggleFireTest();}
+    if(e.key==="m"||e.key==="M") $("#btn-audio-toggle").click();
+  });
+}
+
+function startScenario(scn){
+  State.currentScn=scn;
+  State.time=0;State.playing=true;
+  disposeParticles();
+  $("#scn-select").value=scn.id;
+  $("#scn-title").textContent=scn.name;
+  $("#scn-desc").textContent=`${scn.keyframes.length} keyframes · ${(scn.duration/1000).toFixed(1)}s`;
+  const isEmerg = scn.id==="emergency";
+  updateClassificationUI(isEmerg ? { id:"emergency", ...SCENARIO_KNOWLEDGE.emergency } : { id:"normal", ...SCENARIO_KNOWLEDGE.normal });
+  Log.ok(`Scenario: ${scn.name}`);
+}
+</script>
+</body>
+</html>

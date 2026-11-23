@@ -1,4 +1,4 @@
-"""Periodic housekeeping: data retention and escalation of unhandled CRITICAL events."""
+\
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ from .notify import Notifier
 from .storage import EventStore
 
 log = logging.getLogger(__name__)
-
 
 @dataclass
 class Maintenance:

@@ -1,4 +1,4 @@
-"""Reads the newest ``*_iqa.json`` written by the MATLAB engine (mtime-cached)."""
+\
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any
 
 log = logging.getLogger(__name__)
-
 
 class MatlabBridge:
     def __init__(self, directory: Path):
@@ -35,6 +34,6 @@ class MatlabBridge:
                 self._data["_age_seconds"] = round(time.time() - mtime, 1)
             return self._data
         except (OSError, json.JSONDecodeError):
-            # MATLAB may be mid-write; keep serving the last good value.
+                                                                        
             log.debug("MATLAB JSON unreadable, using cache", exc_info=True)
             return self._data

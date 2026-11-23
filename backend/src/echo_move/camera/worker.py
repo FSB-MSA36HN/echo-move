@@ -1,7 +1,7 @@
-"""One thread pair per camera: a reader that always keeps only the newest frame (no RTSP
-backlog / growing latency) and a processor that runs the pipeline at ``camera_fps``.
-Lost streams are reopened with exponential backoff (1 s → 30 s).
-"""
+\
+\
+\
+\
 
 from __future__ import annotations
 
@@ -28,22 +28,18 @@ CaptureFactory = Callable[[Source], Any]
 
 NETWORK_PREFIXES = ("rtsp://", "rtsps://", "rtmp://", "http://", "https://", "udp://", "tcp://")
 
-
 def is_file_source(source: Source) -> bool:
     return isinstance(source, str) and not source.lower().startswith(NETWORK_PREFIXES)
 
-
 def mask_source(source: Source) -> str:
-    """Hide credentials (rtsp://user:pass@host → rtsp://***@host)."""
+    \
     return re.sub(r"//[^/@]+@", "//***@", str(source))
-
 
 @dataclass
 class _PendingClip:
     event: dict[str, Any]
     frames: list[tuple[float, bytes]]
     until: float
-
 
 def _open_capture(source: Source) -> Any:
     cap = cv2.VideoCapture(source)
@@ -52,7 +48,6 @@ def _open_capture(source: Source) -> Any:
     except Exception:
         pass
     return cap
-
 
 class CameraWorker:
     MAX_BACKOFF_S = 30.0
@@ -86,7 +81,7 @@ class CameraWorker:
         self._down_since: float | None = None
         self._offline_alerted = False
 
-    # ------------------------------------------------------------------ lifecycle
+                                                                                  
     def start(self) -> None:
         if self._threads:
             return
@@ -104,13 +99,13 @@ class CameraWorker:
         self._threads.clear()
         for th in self._clip_threads:
             th.join(timeout=10)
-        for pc in self._pending_clips:  # keep whatever was recorded after the event
+        for pc in self._pending_clips:                                              
             self._finish_clip(pc, sync=True)
         self._pending_clips.clear()
         self._clip_threads.clear()
         self.state = "stopped"
 
-    # ------------------------------------------------------------------ threads
+                                                                                
     def _reader(self) -> None:
         backoff = 1.0
         file_src = is_file_source(self.source)
@@ -192,7 +187,7 @@ class CameraWorker:
                 self.fps, count, tick = count / (now - tick), 0, now
 
     def _check_offline(self, now: float) -> None:
-        """Track outage timing for UI state; posture events no longer include OFFLINE."""
+        \
         if self.state == "online":
             if self._offline_alerted:
                 log.info("camera %s back online", self.id)
@@ -207,9 +202,9 @@ class CameraWorker:
         log.warning("camera %s offline %s for %.0f s%s", self.id, self.state,
                     now - self._down_since, f" — {self.error}" if self.error else "")
 
-    # ------------------------------------------------------------------ event clips
+                                                                                    
     def _clip_step(self, t: float, jpeg: bytes, alerts: list[dict[str, Any]]) -> None:
-        """Keep ``clip_pre_s`` of frames; each stored alert collects ``clip_post_s`` more."""
+        \
         self._clip_buf.append((t, jpeg))
         while self._clip_buf and t - self._clip_buf[0][0] > self.cfg.clip_pre_s:
             self._clip_buf.popleft()
@@ -241,7 +236,7 @@ class CameraWorker:
         th.start()
         self._clip_threads = [t for t in self._clip_threads if t.is_alive()] + [th]
 
-    # ------------------------------------------------------------------ status
+                                                                               
     def status(self) -> dict[str, Any]:
         latest = self.latest or {}
         return {

@@ -1,19 +1,19 @@
-"""Temporal alert confirmation for the five posture events.
-
-Action events (snapshot + notify + optional clip) need a sustained pose:
-
-* FALL   — ``fall_confirm_s`` (halved after a rapid hip drop);
-* STOOP / SQUAT — ``posture_confirm_s``.
-
-Log-only events fire immediately (confirm 0) and skip image/clip/notify:
-
-* STANDING — cooldown still applies to avoid spam.
-
-PARTIAL is a detection state only (bbox overlay) — it never raises an alert.
-
-Short dropouts (< ``GRACE_S``) do not reset an episode. Each (type, track) pair fires at
-most once per ``alert_cooldown_s``.
-"""
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
 
 from __future__ import annotations
 
@@ -26,18 +26,17 @@ from typing import Any
 from ..config import Settings
 
 MESSAGES = {
-    "FALL": ("CRITICAL", "Phát hiện công nhân bị ngã"),
-    "STANDING": ("INFO", "Công nhân đang đứng"),
-    "SQUAT": ("WARNING", "Công nhân ngồi xổm"),
-    "STOOP": ("WARNING", "Công nhân cúi khom lưng"),
-    "PARTIAL": ("WARNING", "Một phần của người"),  # kept for API/legacy rows; not emitted
+    "FALL": ("CRITICAL", "Worker fall detected"),
+    "STANDING": ("INFO", "Worker standing"),
+    "SQUAT": ("WARNING", "Worker squatting"),
+    "STOOP": ("WARNING", "Worker stooping"),
+    "PARTIAL": ("WARNING", "Partial person"),
 }
 ALERT_TYPES = tuple(MESSAGES)
-# Full handling (confirm + snapshot + notify/clip). Everything else is log-only.
+                                                                                
 ACTION_TYPES = frozenset({"FALL", "SQUAT", "STOOP"})
 LOG_ONLY_TYPES = frozenset({"STANDING"})
 LYING = "FALL"
-
 
 @dataclass
 class Alert:
@@ -53,20 +52,17 @@ class Alert:
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
-
 @dataclass
 class _Episode:
     start: float | None = None
     last_true: float = 0.0
     fired: bool = False
 
-
 @dataclass
 class _Track:
     last_kps: list[list[float]] | None = None
     last_t: float = 0.0
     motion: float = 0.0
-
 
 class AlertEngine:
     GRACE_S = 0.5
@@ -145,7 +141,7 @@ class AlertEngine:
 
     def update(self, persons: list[dict[str, Any]], quality: dict[str, float] | None,
                t: float) -> list[Alert]:
-        del quality  # IQA no longer raises CAMERA events
+        del quality                                      
         cfg, out = self.cfg, []
         for p in persons:
             tid = int(p["id"])
@@ -157,7 +153,7 @@ class AlertEngine:
             self._motion(tr, p["keypoints"], p.get("bbox"), t)
             fall_s = cfg.fall_confirm_s * (0.5 if rapid else 1.0)
             if self._check(("FALL", tid), tech == LYING, t, fall_s):
-                detail = "Ngã đột ngột" if rapid else "Nằm trên sàn"
+                detail = "Sudden fall" if rapid else "Lying on floor"
                 out.append(self._alert("FALL", t, tid, detail, rapid_drop=rapid,
                                        **_metrics(safety)))
             if self._check(("STOOP", tid), tech == "STOOP", t, cfg.posture_confirm_s):
@@ -166,8 +162,8 @@ class AlertEngine:
             if self._check(("SQUAT", tid), tech == "SQUAT", t, cfg.posture_confirm_s):
                 out.append(self._alert("SQUAT", t, tid, safety.get("detail", ""),
                                        **_metrics(safety)))
-            # PARTIAL: no alert — incomplete person is overlay-only.
-            # STANDING: log immediately (confirm_s=0), still cooldown-limited.
+                                                                    
+                                                                              
             if self._check(("STANDING", tid), tech == "STANDING", t, 0.0):
                 out.append(self._alert("STANDING", t, tid, safety.get("detail", ""),
                                        **_metrics(safety)))
@@ -180,11 +176,9 @@ class AlertEngine:
                     self._episodes.pop(key, None)
         return [a for a in out if a.type not in self.disabled]
 
-
 def _track_of(key: tuple[str, Any]) -> Any:
     sub = key[1]
     return sub[1] if isinstance(sub, tuple) else sub
-
 
 def _metrics(safety: dict[str, Any]) -> dict[str, Any]:
     return {k: safety[k] for k in ("spine_deg", "knee_deg", "bbox_ratio", "reba")

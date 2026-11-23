@@ -1,11 +1,10 @@
-"""One-Euro filter (Casiez et al., 2012) for keypoint smoothing."""
+\
 
 from __future__ import annotations
 
 import math
 
-Keypoint = list[float]  # [x, y, confidence]
-
+Keypoint = list[float]                      
 
 class OneEuro:
     def __init__(self, min_cutoff: float = 1.0, beta: float = 0.007, d_cutoff: float = 1.0):
@@ -30,9 +29,8 @@ class OneEuro:
         self._t, self._x, self._dx = t, x_hat, dx_hat
         return x_hat
 
-
 class KeypointSmoother:
-    """Smooths 17 COCO keypoints of one person; resets after a time gap."""
+\
 
     MAX_GAP_S = 1.0
 

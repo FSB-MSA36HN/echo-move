@@ -1,4 +1,4 @@
-"""Draw skeletons / status on frames for MJPEG streams and alert snapshots."""
+\
 
 from __future__ import annotations
 
@@ -13,16 +13,14 @@ import numpy as np
 EDGES = [(0, 1), (1, 3), (0, 2), (2, 4), (5, 6), (5, 7), (7, 9), (6, 8), (8, 10),
          (5, 11), (6, 12), (11, 12), (11, 13), (13, 15), (12, 14), (14, 16)]
 BGR = {"SAFE": (80, 200, 60), "WARNING": (0, 165, 255), "RISK": (40, 40, 230)}
-# Hershey fonts are ASCII-only, so overlay labels avoid Vietnamese diacritics.
+                                                                              
 LABELS = {"STANDING": "STANDING", "SQUAT": "SQUAT", "STOOP": "STOOP",
           "PARTIAL": "PARTIAL", "FALL": "FALL"}
 PARTIAL_TECH = "PARTIAL"
 
-
 def ascii_text(s: str) -> str:
     s = s.replace("đ", "d").replace("Đ", "D")
     return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
-
 
 def draw_zones(out: np.ndarray, zones: Iterable[Any], active: set[str]) -> None:
     h, w = out.shape[:2]
@@ -40,7 +38,6 @@ def draw_zones(out: np.ndarray, zones: Iterable[Any], active: set[str]) -> None:
         cv2.putText(out, ascii_text(z.name), (int(x) + 4, int(y) + 16), cv2.FONT_HERSHEY_SIMPLEX,
                     0.5, color, 1, cv2.LINE_AA)
 
-
 def annotate(frame: np.ndarray, persons: list[dict[str, Any]], *, title: str = "",
              highlight: int | None = None, vis: float = 0.25,
              zones: Iterable[Any] = ()) -> np.ndarray:
@@ -53,7 +50,7 @@ def annotate(frame: np.ndarray, persons: list[dict[str, Any]], *, title: str = "
     for p in persons:
         safety = p.get("safety") or {}
         tech = safety.get("technique", "NONE")
-        # PARTIAL: yellow traffic-style bbox (OpenCV BGR).
+                                                          
         color = ((0, 255, 255) if tech == PARTIAL_TECH
                  else BGR.get(safety.get("level", "SAFE"), BGR["SAFE"]))
         thick = 3 if highlight is None or p.get("id") == highlight else 1
@@ -61,7 +58,7 @@ def annotate(frame: np.ndarray, persons: list[dict[str, Any]], *, title: str = "
             thick = max(thick, 2)
         kps = p["keypoints"]
         pts = [(int(k[0] * w), int(k[1] * h), k[2]) for k in kps]
-        # Incomplete person: traffic-style bbox only (no misleading skeleton).
+                                                                              
         if tech != PARTIAL_TECH:
             for a, b in EDGES:
                 if pts[a][2] > vis and pts[b][2] > vis:
@@ -81,7 +78,7 @@ def annotate(frame: np.ndarray, persons: list[dict[str, Any]], *, title: str = "
             cv2.rectangle(out, (x1, y1), (x2, y2), color, thick)
             pid = p.get("id")
             if tech == PARTIAL_TECH:
-                # Hershey fonts are ASCII-only — strip Vietnamese diacritics.
+                                                                             
                 label = ascii_text(f"P{pid} - Chi hien thi mot phan nguoi")
             else:
                 label = f"#{pid} {LABELS.get(tech, '')}"
@@ -97,10 +94,9 @@ def annotate(frame: np.ndarray, persons: list[dict[str, Any]], *, title: str = "
                 cv2.LINE_AA)
     return out
 
-
 def blur_faces(frame: np.ndarray, persons: list[dict[str, Any]], vis: float = 0.25) -> np.ndarray:
-    """Pixelate each worker's head (from nose/eye/ear keypoints, or above the shoulders) so
-    stored snapshots and clips do not keep identifiable faces."""
+    \
+\
     out = frame.copy()
     h, w = out.shape[:2]
     for p in persons:
@@ -128,7 +124,6 @@ def blur_faces(frame: np.ndarray, persons: list[dict[str, Any]], vis: float = 0.
         out[y1:y2, x1:x2] = cv2.resize(small, (x2 - x1, y2 - y1),
                                        interpolation=cv2.INTER_NEAREST)
     return out
-
 
 def encode_jpeg(frame: np.ndarray, quality: int = 80) -> bytes:
     ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, quality])

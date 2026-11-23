@@ -1,15 +1,15 @@
-"""Multi-person tracker in the spirit of ByteTrack (Zhang et al., 2022), on pose boxes.
-
-* Each track predicts its box with a constant-velocity model, so a worker falling or
-  walking fast still overlaps their predicted box.
-* Detections are split by mean keypoint confidence: confident ones are matched first;
-  weak ones (occluded, half visible) are only used to *continue* existing tracks, which
-  keeps IDs through partial occlusion instead of spawning new ones.
-* Matching is greedy on IoU, with a centre-distance fallback gated by the track's size.
-
-Ultralytics' built-in ``model.track`` keeps its state inside the shared model, which would
-mix IDs across cameras; this tracker lives in each stream's pipeline instead.
-"""
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
 
 from __future__ import annotations
 
@@ -20,14 +20,12 @@ from .filters import Keypoint, KeypointSmoother
 
 BBox = tuple[float, float, float, float]
 
-
 def keypoint_bbox(kps: list[Keypoint], vis: float = 0.25) -> BBox | None:
     pts = [(k[0], k[1]) for k in kps if k[2] > vis]
     if len(pts) < 2:
         return None
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
     return min(xs), min(ys), max(xs), max(ys)
-
 
 def iou(a: BBox, b: BBox) -> float:
     ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
@@ -36,14 +34,11 @@ def iou(a: BBox, b: BBox) -> float:
     union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
     return inter / union if union > 0 else 0.0
 
-
 def _centre(b: BBox) -> tuple[float, float]:
     return (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
 
-
 def detection_score(kps: list[Keypoint]) -> float:
     return sum(k[2] for k in kps) / len(kps) if kps else 0.0
-
 
 @dataclass
 class Track:
@@ -51,7 +46,7 @@ class Track:
     bbox: BBox
     last_t: float
     hits: int = 0
-    vx: float = 0.0  # box-centre velocity (normalised units / s)
+    vx: float = 0.0                                              
     vy: float = 0.0
     smoother: KeypointSmoother = field(default_factory=KeypointSmoother)
 
@@ -64,18 +59,16 @@ class Track:
     def diag(self) -> float:
         return math.hypot(self.bbox[2] - self.bbox[0], self.bbox[3] - self.bbox[1])
 
-
 @dataclass
 class TrackedPerson:
     track_id: int
     keypoints: list[Keypoint]
     bbox: BBox
 
-
 class PoseTracker:
-    HIGH_SCORE = 0.5  # first-stage detections
-    MIN_NEW_SCORE = 0.2  # weaker detections never start a track
-    SIZE_GATE = 0.6  # centre distance allowed as a fraction of the track's box diagonal
+    HIGH_SCORE = 0.5                          
+    MIN_NEW_SCORE = 0.2                                         
+    SIZE_GATE = 0.6                                                                     
 
     def __init__(self, iou_threshold: float = 0.2, max_centre_dist: float = 0.12,
                  max_age_s: float = 1.5):
@@ -121,7 +114,7 @@ class PoseTracker:
     def update(self, detections: list[list[Keypoint]], t: float,
                det_boxes: list[BBox | None] | None = None) -> list[TrackedPerson]:
         self.tracks = {i: tr for i, tr in self.tracks.items() if t - tr.last_t <= self.max_age_s}
-        # Prefer YOLO person boxes; fall back to keypoint hull.
+                                                               
         if det_boxes is not None and len(det_boxes) == len(detections):
             boxes = [db if db is not None else keypoint_bbox(d) for d, db in zip(detections, det_boxes, strict=True)]
         else:

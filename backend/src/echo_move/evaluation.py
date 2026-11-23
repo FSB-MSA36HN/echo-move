@@ -1,14 +1,14 @@
-"""Offline evaluation of the fall rules on public datasets (UR Fall, Le2i, any labelled folder).
-
-Two stages so rule variants can be compared without re-running the detector:
-
-1. ``extract``  — run YOLOv8-Pose on every sampled frame, keep raw keypoints (cacheable JSON);
-2. ``replay``   — tracker → classifier → fall analyzer → alert engine on those keypoints.
-
-Scoring is per video: a positive video is detected when a FALL alert lands inside the
-annotated fall window (± tolerance), or anywhere when the dataset has no frame annotation.
-Every FALL alert on a negative (ADL) video, or outside the window, is a false alarm.
-"""
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
 
 from __future__ import annotations
 
@@ -30,7 +30,6 @@ from .pose.tracker import PoseTracker
 VIDEO_EXT = {".mp4", ".avi", ".mov", ".mkv", ".m4v"}
 FALL_TYPES = ("FALL",)
 
-
 @dataclass
 class VideoCase:
     path: str
@@ -38,14 +37,12 @@ class VideoCase:
     fall_start_s: float | None = None
     fall_end_s: float | None = None
 
-
 @dataclass
 class Extraction:
-    fps: float  # sampling rate actually used
-    aspect: float  # width / height
+    fps: float                               
+    aspect: float                  
     duration_s: float
     frames: list[tuple] = field(default_factory=list)
-
 
 @dataclass
 class CaseResult:
@@ -57,16 +54,14 @@ class CaseResult:
     duration_s: float
     alerts: list[tuple[str, float]]
 
-
-# ---------------------------------------------------------------------- datasets
+                                                                                 
 def _videos(root: Path) -> list[Path]:
     return sorted(p for p in root.rglob("*") if p.suffix.lower() in VIDEO_EXT)
 
-
 def discover(dataset: str, root: str | Path, labels: str | None = None) -> list[VideoCase]:
-    """``urfd``: fall-XX-cam0.mp4 / adl-XX-cam0.mp4 (video-level labels).
-    ``le2i``: <scene>/Videos/video (N).avi + Annotation_files/video (N).txt (frame window).
-    ``folder``: name containing "fall" is positive, or a CSV ``name,label[,start_s,end_s]``."""
+    \
+\
+\
     root = Path(root)
     if dataset == "urfd":
         return [VideoCase(str(p), p.name.lower().startswith("fall")) for p in _videos(root)
@@ -97,7 +92,6 @@ def discover(dataset: str, root: str | Path, labels: str | None = None) -> list[
         return out
     return [VideoCase(str(p), "fall" in p.name.lower()) for p in _videos(root)]
 
-
 def parse_le2i_annotation(path: Path) -> tuple[int | None, int | None]:
     lines = [ln.strip() for ln in path.read_text(errors="ignore").splitlines() if ln.strip()]
     try:
@@ -105,8 +99,7 @@ def parse_le2i_annotation(path: Path) -> tuple[int | None, int | None]:
     except (IndexError, ValueError):
         return None, None
 
-
-# ---------------------------------------------------------------------- stages
+                                                                               
 def extract(path: str, detector: Any, fps: float = 10.0) -> Extraction:
     import cv2
 
@@ -129,7 +122,6 @@ def extract(path: str, detector: Any, fps: float = 10.0) -> Extraction:
     ex.duration_s = i / src_fps
     return ex
 
-
 def replay(ex: Extraction, cfg: Settings) -> list[tuple[str, float]]:
     tracker, fall, engine = PoseTracker(), FallAnalyzer(cfg), AlertEngine(cfg, "eval")
     alerts: list[tuple[str, float]] = []
@@ -144,7 +136,6 @@ def replay(ex: Extraction, cfg: Settings) -> list[tuple[str, float]]:
         ]
         alerts += [(a.type, a.t) for a in engine.update(persons, None, t)]
     return alerts
-
 
 def score(case: VideoCase, alerts: Iterable[tuple[str, float]], duration_s: float,
           tolerance_s: float = 2.0, mandown_s: float = 10.0) -> CaseResult:
@@ -168,7 +159,6 @@ def score(case: VideoCase, alerts: Iterable[tuple[str, float]], duration_s: floa
         latency = max(0.0, min(hits) - case.fall_start_s)
     return CaseResult(case.path, case.positive, bool(hits), false_alarms, latency, duration_s,
                       list(alerts))
-
 
 def summarize(results: list[CaseResult]) -> dict[str, Any]:
     pos = [r for r in results if r.positive]
@@ -195,7 +185,6 @@ def summarize(results: list[CaseResult]) -> dict[str, Any]:
         if neg_hours else None,
     }
 
-
 def evaluate(cases: list[VideoCase], extractions: dict[str, Extraction],
              cfg: Settings) -> tuple[dict[str, Any], list[CaseResult]]:
     results = []
@@ -207,28 +196,24 @@ def evaluate(cases: list[VideoCase], extractions: dict[str, Extraction],
                              mandown_s=cfg.mandown_s))
     return summarize(results), results
 
-
 def variants(cfg: Settings) -> dict[str, Settings]:
     return {"multi-signal": replace(cfg, fall_multisignal=True),
             "legacy": replace(cfg, fall_multisignal=False)}
 
-
-# ---------------------------------------------------------------------- cache
+                                                                              
 def save_extraction(ex: Extraction, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(asdict(ex)), encoding="utf-8")
-
 
 def load_extraction(path: Path) -> Extraction:
     d = json.loads(path.read_text(encoding="utf-8"))
     return Extraction(d["fps"], d["aspect"], d["duration_s"],
                       [(float(t), dets) for t, dets in d["frames"]])
 
-
 def markdown(table: dict[str, dict[str, Any]]) -> str:
     cols = ["videos", "tp", "fn", "fp_videos", "tn", "precision", "recall", "f1",
             "specificity", "latency_mean_s", "false_alarms_per_hour_adl"]
-    lines = ["| Luật | " + " | ".join(cols) + " |", "|---" * (len(cols) + 1) + "|"]
+    lines = ["| Rule | " + " | ".join(cols) + " |", "|---" * (len(cols) + 1) + "|"]
     for name, s in table.items():
         lines.append(f"| {name} | " + " | ".join("-" if s.get(c) is None else str(s[c])
                                                  for c in cols) + " |")

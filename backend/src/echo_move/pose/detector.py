@@ -1,9 +1,9 @@
-"""YOLOv8-Pose + MediaPipe Hands wrapper. Heavy imports are optional.
-
-The detector is stateless per stream (tracking/smoothing live in ``pipeline``) and is
-shared by the browser WebSocket and every server-side camera, so inference is serialised
-with a lock: Ultralytics predictors are not thread-safe.
-"""
+\
+\
+\
+\
+\
+\
 
 from __future__ import annotations
 
@@ -17,7 +17,6 @@ import numpy as np
 from ..config import Settings
 
 log = logging.getLogger(__name__)
-
 
 class PoseDetector:
     def __init__(self, cfg: Settings):
@@ -62,7 +61,7 @@ class PoseDetector:
     def detect_raw(self, frame_bgr: np.ndarray) -> tuple[
         list[list[list[float]]], list[tuple[float, float, float, float] | None], list[Any]
     ]:
-        """Return (keypoints, xyxyn boxes, hands) for one BGR frame. Coordinates are 0-1."""
+        \
         if self.model is None:
             return [], [], []
         people: list[list[list[float]]] = []

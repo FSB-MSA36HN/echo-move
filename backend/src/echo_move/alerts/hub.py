@@ -1,8 +1,8 @@
-"""Fan-out for confirmed alerts: persist → notify → push to live web clients.
-
-``publish`` may be called from camera threads or executor threads; WebSocket subscribers
-live on the asyncio loop, so delivery goes through ``call_soon_threadsafe``.
-"""
+\
+\
+\
+\
+\
 
 from __future__ import annotations
 
@@ -15,7 +15,6 @@ from ..storage import EventStore
 from .engine import ACTION_TYPES, LOG_ONLY_TYPES, Alert
 
 log = logging.getLogger(__name__)
-
 
 class AlertHub:
     def __init__(self, store: EventStore | None = None, notifier: Notifier | None = None):
@@ -34,7 +33,7 @@ class AlertHub:
     def publish(self, alert: Alert, jpeg: bytes | None = None) -> dict[str, Any]:
         log_only = alert.type in LOG_ONLY_TYPES
         if log_only:
-            jpeg = None  # STANDING: DB row only, no snapshot
+            jpeg = None                                      
         try:
             event = self.store.add(alert, jpeg) if self.store else alert.to_dict()
             if log_only and self.store is not None and event.get("id") is not None:
@@ -45,14 +44,14 @@ class AlertHub:
             event = alert.to_dict()
         log.warning("ALERT %s [%s] %s track=%s %s", alert.type, alert.source, alert.message,
                     alert.track_id, alert.detail)
-        # Notify / clip only for action events (FALL · SQUAT · STOOP).
+                                                                      
         if self.notifier and alert.type in ACTION_TYPES:
             self.notifier.send(event, jpeg)
         self._broadcast(event)
         return event
 
     def attach_clip(self, event: dict[str, Any], frames: list[bytes], fps: float) -> None:
-        """Save the pre/post-event clip of a stored event and send it as a follow-up."""
+        \
         if self.store is None or event.get("id") is None:
             return
         if event.get("type") not in ACTION_TYPES:
@@ -70,9 +69,8 @@ class AlertHub:
         for q, loop in list(self._subs.items()):
             try:
                 loop.call_soon_threadsafe(_offer, q, message)
-            except RuntimeError:  # loop closed
+            except RuntimeError:               
                 self._subs.pop(q, None)
-
 
 def _offer(q: asyncio.Queue[dict[str, Any]], event: dict[str, Any]) -> None:
     try:

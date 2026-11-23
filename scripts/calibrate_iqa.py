@@ -1,13 +1,13 @@
-#!/usr/bin/env python3
-"""Build a controlled IQA degradation dataset and search for optimal Overall weights.
-
-Usage:
-    make calibrate-iqa
-    python scripts/calibrate_iqa.py --bases 8 --random 400
-    python scripts/calibrate_iqa.py --clean-dir data/iqa_clean   # optional real photos
-
-Writes ``output/iqa_calib/report.md`` + ``report.json`` + sample PNGs.
-"""
+                      
+\
+\
+\
+\
+\
+\
+\
+\
+\
 from __future__ import annotations
 
 import argparse
@@ -18,7 +18,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend" / "src"))
 
 from echo_move.iqa.calibration import DEFAULT_WEIGHTS, run_calibration  # noqa: E402
-
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
@@ -50,7 +49,6 @@ def main() -> None:
     print(f"default weights {DEFAULT_WEIGHTS}")
     print(f"best     weights {best_w}")
     print(f"report → {args.out / 'report.md'}")
-
 
 if __name__ == "__main__":
     main()

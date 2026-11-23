@@ -1,6 +1,5 @@
-// Finds a running ECHO MOVE backend and keeps a live /ws/events connection.
-// Order: ?server=… (remembered) → same origin → localhost:8000 → deployed host.
-// Degrades gracefully when backend is offline (source controls still work locally).
+
+
 (function () {
   "use strict";
   const C = window.ECHO_CONFIG;
@@ -50,7 +49,7 @@
     } else {
       el.className = 'pill off';
       el.textContent = 'Backend offline';
-      el.title = 'Mở UI qua https://test.antokr.com hoặc ?server=… rồi tải lại';
+      el.title = 'Open the UI via https://test.antokr.com or ?server=… then reload';
     }
   }
 
@@ -94,7 +93,7 @@
     ws.onmessage = e => {
       let ev; try { ev = JSON.parse(e.data); } catch (err) { return; }
       if (!ev || ev.ping) return;
-      if (ev.update) emit('update', ev);  // e.g. clip attached to an existing event
+      if (ev.update) emit('update', ev);  
       else if (ev.type) emit('event', ev);
     };
     ws.onclose = () => {

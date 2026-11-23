@@ -1,14 +1,14 @@
-"""Evaluate the fall rules (multi-signal vs. legacy) on a public fall dataset.
-
-Usage:
-  python scripts/evaluate.py urfd  data/urfd        # fall-XX-cam0.mp4 / adl-XX-cam0.mp4
-  python scripts/evaluate.py le2i  data/le2i        # <scene>/Videos + Annotation_files
-  python scripts/evaluate.py folder data/clips [--labels labels.csv]
-
-Keypoints are cached in output/eval_cache/<dataset>/ so re-scoring after a rule change
-takes seconds. Requires the AI extras (make install-ai) for the first run.
-Results: printed as a Markdown table and written to output/eval_<dataset>.json.
-"""
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
 
 import argparse
 import hashlib
@@ -31,7 +31,6 @@ from echo_move.evaluation import (
 
 ROOT = Path(__file__).resolve().parents[1]
 
-
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("dataset", choices=["urfd", "le2i", "folder"])
@@ -47,7 +46,7 @@ def main() -> int:
     if a.limit:
         cases = cases[: a.limit]
     if not cases:
-        print(f"Không tìm thấy video trong {a.root}", file=sys.stderr)
+        print(f"No videos found in {a.root}", file=sys.stderr)
         return 1
     cfg = Settings()
     cache = Path(a.cache) / a.dataset
@@ -64,7 +63,7 @@ def main() -> int:
 
             detector = PoseDetector(cfg)
             if not detector.available:
-                print("YOLOv8-Pose chưa cài (make install-ai).", file=sys.stderr)
+                print("YOLOv8-Pose not installed (make install-ai).", file=sys.stderr)
                 return 2
         t0 = time.time()
         ex = extract(case.path, detector, a.fps)
@@ -86,7 +85,6 @@ def main() -> int:
                    encoding="utf-8")
     print(f"\n→ {out}", file=sys.stderr)
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

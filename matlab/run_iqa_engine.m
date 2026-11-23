@@ -8,7 +8,7 @@
 %   Outputs (in cfg.outputDir): <video>_iqa.json, <video>_iqa.csv, <video>_report.png
 %   The Python backend watches the JSON files (MATLAB bridge).
 %
-%   Author: <Họ tên> — <MSSV>       (điền thông tin sinh viên)
+%   Author: <Full name> — <Student ID>
 
 clear; clc; close all;
 addpath(fileparts(mfilename('fullpath')));
@@ -19,7 +19,7 @@ fprintf('Output: %s | PIQE_MODE=%s (full every %d frames)\n', ...
         cfg.outputDir, cfg.piqeMode, cfg.piqeSampleN);
 
 %% Video source
-[fileName, folder] = uigetfile({'*.mp4;*.avi;*.mov', 'Video'}, 'Chọn video');
+[fileName, folder] = uigetfile({'*.mp4;*.avi;*.mov', 'Video'}, 'Select video');
 if isequal(fileName, 0)
     error('No video selected — choose a video file to run IQA.');
 end
@@ -35,7 +35,7 @@ if ~hasIPT, warning('Image Processing Toolbox missing — using fallbacks.'); en
 
 %% Figure
 fig = figure('Name', 'ECHO MOVE v20.0', 'Position', [30 30 1500 850], 'Color', [0.05 0.08 0.12]);
-titles = {'Gốc','Canny','Laplacian','Noise','Histogram','HE','Timeline','Otsu','PIQE cmp'};
+titles = {'Original','Canny','Laplacian','Noise','Histogram','HE','Timeline','Otsu','PIQE cmp'};
 ax = gobjects(1, 9);
 for i = 1:9
     ax(i) = subplot(3, 3, i);

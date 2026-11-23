@@ -1,7 +1,7 @@
-"""Per-stream processing shared by the browser WebSocket and server-side cameras.
-
-detector (shared) → tracker → classifier → IQA → alert engine → hub (store/notify/push)
-"""
+\
+\
+\
+\
 
 from __future__ import annotations
 
@@ -24,41 +24,40 @@ from .pose.tracker import PoseTracker
 from .render import annotate, blur_faces, encode_jpeg
 from .zones import CameraOptions, foot_point
 
-# Per-metric IQA warning thresholds (direct labels — never invent dust/smoke/fire).
+                                                                                   
 BLUR_WARN = 40.0
 NOISE_WARN = 40.0
 CONTRAST_WARN = 30.0
 EXPOSURE_DARK = 25.0
 EXPOSURE_GLARE = 90.0
 
-
 def quality_warnings(iqa: dict[str, float], cfg: Settings) -> dict[str, Any]:
-    """Map each IQA metric to an on-screen warning when it crosses its threshold.
-
-    Returns both ``warnings`` (preferred) and ``hazards`` (same list, legacy key for
-    older web clients). Levels: SAFE / WARNING / RISK (overall below threshold).
-    """
+    \
+\
+\
+\
+\
     warnings: list[dict[str, Any]] = []
 
     def add(code: str, label: str, metric: str, value: float) -> None:
         warnings.append({"code": code, "name": code, "label": label, "metric": metric,
-                         "value": round(float(value), 1), "advice": "Kiểm tra camera"})
+                         "value": round(float(value), 1), "advice": "Check camera"})
 
     blur, noise = iqa.get("blur", 100.0), iqa.get("noise", 100.0)
     contrast, exposure = iqa.get("contrast", 100.0), iqa.get("exposure", 100.0)
     overall = iqa.get("overall", 100.0)
     if blur < BLUR_WARN:
-        add("BLUR", "Ảnh mờ", "blur", blur)
+        add("BLUR", "Blurry image", "blur", blur)
     if noise < NOISE_WARN:
-        add("NOISE", "Ảnh nhiễu", "noise", noise)
+        add("NOISE", "Noisy image", "noise", noise)
     if contrast < CONTRAST_WARN:
-        add("CONTRAST", "Tương phản thấp", "contrast", contrast)
+        add("CONTRAST", "Low contrast", "contrast", contrast)
     if exposure < EXPOSURE_DARK:
-        add("DARK", "Ảnh tối", "exposure", exposure)
+        add("DARK", "Dark image", "exposure", exposure)
     elif exposure > EXPOSURE_GLARE:
-        add("GLARE", "Ảnh chói sáng", "exposure", exposure)
+        add("GLARE", "Glare / overexposed", "exposure", exposure)
     if overall < cfg.low_quality_threshold:
-        add("LOW_Q", "Ảnh kém (tổng)", "overall", overall)
+        add("LOW_Q", "Low overall quality", "overall", overall)
 
     if overall < cfg.low_quality_threshold:
         level, color = "RISK", [1.0, 0.65, 0.0]
@@ -69,10 +68,8 @@ def quality_warnings(iqa: dict[str, float], cfg: Settings) -> dict[str, Any]:
     return {"warnings": warnings, "hazards": warnings, "overall_level": level,
             "overall_color": color}
 
-
-# Back-compat alias used by older imports/tests.
+                                                
 env_from_quality = quality_warnings
-
 
 def decode_frame(data_url: str, max_width: int) -> np.ndarray | None:
     try:
@@ -84,13 +81,11 @@ def decode_frame(data_url: str, max_width: int) -> np.ndarray | None:
         return None
     return resize_max_width(frame, max_width)
 
-
 def resize_max_width(frame: np.ndarray, max_width: int) -> np.ndarray:
     h, w = frame.shape[:2]
     if w > max_width:
         frame = cv2.resize(frame, (max_width, int(h * max_width / w)))
     return frame
-
 
 class StreamPipeline:
     def __init__(self, source: str, detector: PoseDetector, cfg: Settings,
@@ -164,7 +159,7 @@ class StreamPipeline:
         if self.hub is None:
             return dict(alert.to_dict())
         jpeg = None
-        # Snapshots only for FALL / SQUAT / STOOP.
+                                                  
         if frame is not None and alert.type in ACTION_TYPES:
             if self.cfg.blur_faces:
                 frame = blur_faces(frame, persons, self.cfg.visibility_threshold)

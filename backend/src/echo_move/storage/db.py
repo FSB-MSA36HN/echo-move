@@ -1,4 +1,4 @@
-"""SQLite event log with JPEG snapshots on disk (stdlib only, safe across threads)."""
+\
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE INDEX IF NOT EXISTS idx_events_ts ON events(ts);
 CREATE INDEX IF NOT EXISTS idx_events_type ON events(type);
 """
-# Columns added after v21; applied with ALTER TABLE on existing databases.
+                                                                          
 MIGRATIONS = {
     "clip": "ALTER TABLE events ADD COLUMN clip TEXT",
     "false_alarm": "ALTER TABLE events ADD COLUMN false_alarm INTEGER NOT NULL DEFAULT 0",
@@ -44,14 +44,12 @@ COLUMNS = ("id", "ts", "source", "track_id", "type", "level", "message", "detail
            "snapshot", "acknowledged", "ack_ts", "data", "clip", "false_alarm", "escalated")
 CLIP_MAGIC = b"ECLP"
 
-
 def write_clip_frames(path: Path, frames: list[bytes], fps: float) -> None:
-    """Length-prefixed JPEG sequence, replayed as MJPEG by the API."""
+    \
     with open(path, "wb") as f:
         f.write(CLIP_MAGIC + struct.pack(">f", fps))
         for jpeg in frames:
             f.write(struct.pack(">I", len(jpeg)) + jpeg)
-
 
 def read_clip_frames(path: Path) -> tuple[float, list[bytes]]:
     data = path.read_bytes()
@@ -65,7 +63,6 @@ def read_clip_frames(path: Path) -> tuple[float, list[bytes]]:
         i += 4 + n
     return fps, frames
 
-
 def encode_mp4(frames: list[bytes], fps: float, path: Path) -> bool:
     import cv2
     import numpy as np
@@ -76,7 +73,7 @@ def encode_mp4(frames: list[bytes], fps: float, path: Path) -> bool:
         return False
     h, w = imgs[0].shape[:2]
     fourcc: Any = cv2.VideoWriter_fourcc  # type: ignore[attr-defined]
-    for codec in ("avc1", "mp4v"):  # H.264 plays in browsers/Telegram; mp4v always encodes
+    for codec in ("avc1", "mp4v"):                                                         
         vw = cv2.VideoWriter(str(path), fourcc(*codec), fps, (w, h))
         if not vw.isOpened():
             vw.release()
@@ -88,10 +85,8 @@ def encode_mp4(frames: list[bytes], fps: float, path: Path) -> bool:
             return True
     return False
 
-
 Rows = list[dict[str, Any]]
 Frames = list[bytes]
-
 
 class EventStore:
     def __init__(self, data_dir: Path):
@@ -208,9 +203,9 @@ class EventStore:
             self._db.commit()
         return cur.rowcount > 0
 
-    # ------------------------------------------------------------------ clips
+                                                                              
     def save_clip(self, event_id: int, frames: Frames, fps: float) -> Path | None:
-        """Store the pre/post-event frames; returns the MP4 path (None if encoding failed)."""
+        \
         if not frames:
             return None
         name = f"{event_id:06d}"
@@ -231,7 +226,7 @@ class EventStore:
         mjpg, mp4 = self.clip_dir / f"{row[0]}.mjpg", self.clip_dir / f"{row[0]}.mp4"
         return (mjpg if mjpg.is_file() else None), (mp4 if mp4.is_file() else None)
 
-    # ------------------------------------------------------------------ maintenance
+                                                                                    
     def due_escalation(self, older_than: float) -> Rows:
         with self._lock:
             rows = self._db.execute(
@@ -245,7 +240,7 @@ class EventStore:
             self._db.commit()
 
     def purge(self, before: float) -> int:
-        """Delete events older than ``before`` together with their snapshot and clip files."""
+        \
         with self._lock:
             rows = self._db.execute("SELECT snapshot, clip FROM events WHERE ts < ?",
                                     (before,)).fetchall()

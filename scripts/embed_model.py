@@ -1,4 +1,4 @@
-"""Embed web/assets/models/worker.glb as base64 JS so the UI can load it from file://."""
+\
 import base64
 from pathlib import Path
 

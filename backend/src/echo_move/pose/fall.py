@@ -1,11 +1,11 @@
-"""Track-dependent fall signal: body collapsed relative to the worker's own standing height.
-
-A fall towards / away from the camera foreshortens the torso, so the "lying" geometry in
-``classifier`` misses it; the body box still shrinks sharply compared with how tall the same
-track was while standing. The standing baseline is learned per track (upright frames only)
-and the hips must also have moved down, so walking away from the camera (smaller but hips
-rise towards the horizon) does not count.
-"""
+\
+\
+\
+\
+\
+\
+\
+\
 
 from __future__ import annotations
 
@@ -16,8 +16,7 @@ from ..config import Settings
 from .classifier import FALL_RESULT, is_fall
 
 UPRIGHT_SPINE_DEG = 20.0
-HIP_DROP_RATIO = 0.2  # hips at least this × standing height below their standing level
-
+HIP_DROP_RATIO = 0.2                                                                   
 
 @dataclass
 class _Baseline:
@@ -25,7 +24,6 @@ class _Baseline:
     hip_y: float = 0.0
     samples: int = 0
     last_t: float = 0.0
-
 
 class FallAnalyzer:
     MIN_SAMPLES = 5
@@ -39,7 +37,7 @@ class FallAnalyzer:
         self._base.clear()
 
     def refine(self, track_id: int, safety: dict[str, Any], t: float) -> dict[str, Any]:
-        """Learn the standing baseline and upgrade ``safety`` to FALL when collapsed."""
+        \
         for tid in [k for k, b in self._base.items() if t - b.last_t > self.FORGET_S]:
             self._base.pop(tid, None)
         signals = safety.get("signals")
@@ -70,5 +68,5 @@ class FallAnalyzer:
             if is_fall(bool(signals.get("lying")), signals.get("head_low"), True, self.cfg):
                 level, color, label = FALL_RESULT
                 out.update(level=level, color=color, label=label, technique="FALL",
-                           detail=f"Đổ người (cao {height / b.height:.0%} lúc đứng)")
+                           detail=f"Collapsed (height {height / b.height:.0%} of standing)")
         return out

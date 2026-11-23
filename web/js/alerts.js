@@ -1,19 +1,18 @@
-// Alerting in the browser: temporal confirmation (same rules as backend alerts/engine.py),
-// siren (WebAudio), desktop notifications and toasts. Confirmed alerts from real video
-// are reported to the backend event log when one is connected.
+
+
 (function () {
   "use strict";
   const RULES = {fallS: 1.5, postureS: 3, cooldownS: 30, graceS: 0.5};
-  // FALL / SQUAT / STOOP: confirm + snapshot. STANDING: log only. PARTIAL: no alert (bbox only).
+  
   const ACTION = {FALL: 1, SQUAT: 1, STOOP: 1};
   const MESSAGES = {
-    FALL: ['CRITICAL', 'Phát hiện công nhân bị ngã'],
-    STANDING: ['INFO', 'Công nhân đang đứng'],
-    SQUAT: ['WARNING', 'Công nhân ngồi xổm'],
-    STOOP: ['WARNING', 'Công nhân cúi khom lưng'],
-    PARTIAL: ['WARNING', 'Một phần của người'],
+    FALL: ['CRITICAL', 'Worker fall detected'],
+    STANDING: ['INFO', 'Worker standing'],
+    SQUAT: ['WARNING', 'Worker squatting'],
+    STOOP: ['WARNING', 'Worker stooping'],
+    PARTIAL: ['WARNING', 'Partial person'],
   };
-  const LABEL = {FALL: 'NGÃ', STANDING: 'ĐỨNG', SQUAT: 'XỔM', STOOP: 'CÚI KHOM', PARTIAL: 'MỘT PHẦN'};
+  const LABEL = {FALL: 'FALL', STANDING: 'STANDING', SQUAT: 'SQUAT', STOOP: 'STOOP', PARTIAL: 'PARTIAL'};
 
   function Engine() { this.ep = {}; this.last = {}; this.hips = {}; this.tr = {}; }
   Engine.prototype.reset = function () { this.ep = {}; this.hips = {}; this.tr = {}; };
@@ -49,12 +48,12 @@
       const rapid = this.rapidDrop(id, p.keypoints, t);
       const fallS = RULES.fallS * (rapid ? .5 : 1);
       if (this.check('FALL|' + id, tech === 'FALL', t, fallS))
-        out.push({type: 'FALL', track_id: id, detail: rapid ? 'Ngã đột ngột' : 'Nằm trên sàn'});
+        out.push({type: 'FALL', track_id: id, detail: rapid ? 'Sudden fall' : 'Lying on floor'});
       if (this.check('STOOP|' + id, tech === 'STOOP', t, RULES.postureS))
         out.push({type: 'STOOP', track_id: id, detail: s.detail || ''});
       if (this.check('SQUAT|' + id, tech === 'SQUAT', t, RULES.postureS))
         out.push({type: 'SQUAT', track_id: id, detail: s.detail || ''});
-      // PARTIAL: no alert — incomplete person is overlay-only.
+      
       if (this.check('STANDING|' + id, tech === 'STANDING', t, 0))
         out.push({type: 'STANDING', track_id: id, detail: s.detail || ''});
     });

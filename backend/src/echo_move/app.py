@@ -1,9 +1,9 @@
-"""FastAPI application.
-
-Realtime:  /ws/pose (browser frames), /ws/camera/{id} (server cameras), /ws/events (alerts)
-REST:      /health, /matlab_iqa, /api/cameras..., /api/events..., /api/stats
-Static:    the web UI (web/) at /, when the folder is available.
-"""
+\
+\
+\
+\
+\
+\
 
 from __future__ import annotations
 
@@ -40,27 +40,23 @@ from .zones import OptionsStore, parse_options
 
 log = logging.getLogger("echo_move")
 
-
 class EventIn(BaseModel):
-    """Alert confirmed client-side (browser AI mode) and reported for logging."""
+\
 
     type: Literal["FALL", "STANDING", "SQUAT", "STOOP", "PARTIAL"]
     detail: str = Field(default="", max_length=200)
     track_id: int | None = None
     source: str = Field(default="browser", max_length=40)
-    image: str | None = None  # optional JPEG data URL
-
+    image: str | None = None                          
 
 class ZoneIn(BaseModel):
     name: str = Field(default="", max_length=40)
     points: list[list[float]] = Field(min_length=3, max_length=50)
     dwell_s: float = Field(default=1.0, ge=0, le=600)
 
-
 class CameraConfigIn(BaseModel):
     zones: list[ZoneIn] = Field(default_factory=list, max_length=20)
     disabled_rules: list[str] = Field(default_factory=list)
-
 
 def create_app(cfg: Settings | None = None) -> FastAPI:
     cfg = cfg or get_settings()
@@ -106,7 +102,7 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
             raise HTTPException(503, "event store unavailable")
         return store
 
-    # ------------------------------------------------------------------ status
+                                                                               
     @app.get("/health")
     async def health(request: Request) -> dict[str, Any]:
         st = request.app.state
@@ -122,7 +118,7 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
         data = bridge.read()
         return {"available": False} if data is None else {"available": True, **data}
 
-    # ------------------------------------------------------------------ cameras
+                                                                                
     def camera_or_404(request: Request, cam_id: str) -> Any:
         w = request.app.state.cameras.get(cam_id)
         if w is None:
@@ -194,7 +190,7 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
         except (WebSocketDisconnect, RuntimeError):
             pass
 
-    # ------------------------------------------------------------------ events
+                                                                               
     @app.get("/api/events")
     async def list_events(
         request: Request,
@@ -207,8 +203,8 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
         store = store_or_503(request)
         if hours is not None:
             since = time.time() - hours * 3600
-        # STANDING is counted in /api/stats but omitted from the gallery list
-        # (log-only posture — no snapshot / no operator action).
+                                                                             
+                                                                
         exclude = None if type else ("STANDING",)
         items, total = store.list(type=type, source=source, level=level, since=since,
                                   until=until, acknowledged=acknowledged, limit=limit,
@@ -232,7 +228,7 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
         store_or_503(request)
         level, message = MESSAGES[body.type]
         jpeg = None
-        # Ignore client images for STANDING (log-only). PARTIAL is not emitted.
+                                                                               
         if body.image and body.type in ACTION_TYPES:
             try:
                 jpeg = base64.b64decode(body.image.split(",", 1)[-1], validate=False)
@@ -267,7 +263,7 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
 
     @app.get("/api/events/{event_id}/clip")
     async def event_clip_stream(request: Request, event_id: int) -> StreamingResponse:
-        """Replay the clip as MJPEG (plays in an <img> whatever codec the MP4 got)."""
+        \
         mjpg, _ = store_or_503(request).clip_paths(event_id)
         if mjpg is None:
             raise HTTPException(404, "no clip for this event")
@@ -320,7 +316,7 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
         finally:
             hub.unsubscribe(q)
 
-    # ------------------------------------------------------------------ browser frames
+                                                                                       
     @app.websocket("/ws/pose")
     async def ws_pose(ws: WebSocket) -> None:
         await ws.accept()
@@ -354,7 +350,7 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
                 if frame is None:
                     await ws.send_text(json.dumps({"error": "undecodable frame"}))
                     continue
-                # Blocking CV/NN work runs off the event loop.
+                                                              
                 payload = await loop.run_in_executor(None, pipe.process, frame, now)
                 payload["matlab_iqa"] = bridge.read()
                 await ws.send_text(json.dumps(payload))
@@ -363,11 +359,10 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
         except Exception:
             log.exception("websocket error")
 
-    # ------------------------------------------------------------------ web UI
+                                                                               
     if (cfg.web_dir / "index.html").is_file():
         app.mount("/", StaticFiles(directory=cfg.web_dir, html=True), name="web")
 
     return app
-
 
 app = create_app()

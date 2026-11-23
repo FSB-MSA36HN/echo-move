@@ -1,4 +1,4 @@
-"""Builds camera workers from ``ECHO_CAMERAS`` / ``ECHO_CAMERAS_FILE``."""
+\
 
 from __future__ import annotations
 
@@ -16,17 +16,15 @@ from .worker import CameraWorker, CaptureFactory, Source
 
 log = logging.getLogger(__name__)
 
-
 def _coerce(source: Any) -> Source:
     if isinstance(source, int):
         return source
     s = str(source).strip()
     return int(s) if s.isdigit() else s
 
-
 def parse_cameras(spec: str = "", file: str = "") -> dict[str, Source]:
-    """``"kho=rtsp://u:p@10.0.0.5/stream1,cong=0"`` and/or a JSON file
-    (``{"kho": "rtsp://..."}`` or ``[{"id": "kho", "source": "rtsp://..."}]``)."""
+    \
+\
     cams: dict[str, Source] = {}
     if file:
         data = json.loads(Path(file).read_text(encoding="utf-8"))
@@ -39,7 +37,6 @@ def parse_cameras(spec: str = "", file: str = "") -> dict[str, Source]:
             cid, src = f"cam{i + 1}", part
         cams[cid.strip()] = _coerce(src)
     return cams
-
 
 class CameraManager:
     def __init__(self, cfg: Settings, detector: PoseDetector, hub: AlertHub | None,

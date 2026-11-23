@@ -1,16 +1,16 @@
-"""Per-camera danger zones and rule switches.
-
-Configured in ``ECHO_CAMERAS_FILE`` (or edited from the web UI, saved to
-``<data_dir>/camera_config.json``)::
-
-    [{"id": "kho", "source": "rtsp://...",
-      "zones": [{"name": "Press machine", "points": [[0.1, 0.6], [0.4, 0.6], [0.4, 1], [0.1, 1]],
-                 "dwell_s": 1}],
-      "disabled_rules": ["STOOP"]}]
-
-Points are normalised (x / width, y / height). A worker is inside a zone when the point
-between the ankles (or the bottom-centre of the body box) lies in the polygon.
-"""
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
 
 from __future__ import annotations
 
@@ -25,7 +25,6 @@ log = logging.getLogger(__name__)
 
 Point = tuple[float, float]
 
-
 @dataclass
 class Zone:
     name: str
@@ -35,7 +34,6 @@ class Zone:
     def contains(self, p: Point) -> bool:
         return point_in_polygon(p, self.points)
 
-
 @dataclass
 class CameraOptions:
     zones: list[Zone] = field(default_factory=list)
@@ -44,7 +42,6 @@ class CameraOptions:
     def to_dict(self) -> dict[str, Any]:
         return {"zones": [asdict(z) for z in self.zones],
                 "disabled_rules": list(self.disabled_rules)}
-
 
 def point_in_polygon(p: Point, poly: list[Point]) -> bool:
     x, y = p
@@ -57,7 +54,6 @@ def point_in_polygon(p: Point, poly: list[Point]) -> bool:
             inside = not inside
     return inside
 
-
 def foot_point(kps: list[list[float]], bbox: list[float] | None, vis: float) -> Point | None:
     ankles = [kps[i] for i in (15, 16) if len(kps) > i and kps[i][2] > vis]
     if ankles:
@@ -66,9 +62,8 @@ def foot_point(kps: list[list[float]], bbox: list[float] | None, vis: float) -> 
         return ((bbox[0] + bbox[2]) / 2, bbox[3])
     return None
 
-
 def parse_options(data: dict[str, Any] | None, default_dwell: float = 1.0) -> CameraOptions:
-    """Validate one camera's options (raises ValueError on malformed zones)."""
+    \
     data = data or {}
     zones = []
     for i, z in enumerate(data.get("zones") or []):
@@ -82,9 +77,8 @@ def parse_options(data: dict[str, Any] | None, default_dwell: float = 1.0) -> Ca
     rules = [str(r).upper() for r in data.get("disabled_rules") or []]
     return CameraOptions(zones, rules)
 
-
 def load_file_options(file: str) -> dict[str, dict[str, Any]]:
-    """Extra per-camera keys from the ECHO_CAMERAS_FILE list format."""
+    \
     if not file:
         return {}
     data = json.loads(Path(file).read_text(encoding="utf-8"))
@@ -93,9 +87,8 @@ def load_file_options(file: str) -> dict[str, dict[str, Any]]:
     return {str(d["id"]): {k: d[k] for k in ("zones", "disabled_rules") if k in d}
             for d in data if isinstance(d, dict) and "id" in d}
 
-
 class OptionsStore:
-    """Runtime overrides saved from the UI (``<data_dir>/camera_config.json``)."""
+\
 
     def __init__(self, path: Path | None):
         self.path = path

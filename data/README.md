@@ -1,6 +1,6 @@
-Đặt video mẫu (`demo.mp4`) vào thư mục này. Video không được commit (xem `.gitignore`).
-Chuyển định dạng: `ffmpeg -i input.mov -c:v libx264 -preset fast -crf 23 demo.mp4`
+Place sample videos (`demo.mp4`) in this folder. Videos are not committed (see `.gitignore`).
+Convert: `ffmpeg -i input.mov -c:v libx264 -preset fast -crf 23 demo.mp4`
 
-**Test theo từng tư thế:** dùng `data/test_videos/curated/` (RGB 1 góc máy, không depth|RGB). Tải lại: `bash scripts/download_test_videos.sh`.
+**Per-posture tests:** use `data/test_videos/curated/` (RGB single view, not depth|RGB).
 
-**Ảnh nhiều công nhân / ngã:** `data/test_images/` — mở bằng nút **Video / Ảnh** trên UI. Tạo lại frame: `bash scripts/export_test_images.sh`.
+**Multi-worker / fall images:** `data/test_images/` — open with **Video / Image** on the UI.

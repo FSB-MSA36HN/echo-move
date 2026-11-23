@@ -26,7 +26,7 @@ def client(tmp_path, monkeypatch):
 
 
 def post_event(client, **kw):
-    body = {"type": "FALL", "detail": "Nằm trên sàn", "track_id": 1, **kw}
+    body = {"type": "FALL", "detail": "Lying on floor", "track_id": 1, **kw}
     r = client.post("/api/events", json=body)
     assert r.status_code == 201, r.text
     return r.json()
@@ -63,7 +63,7 @@ def test_bridge_tolerates_partial_write(tmp_path):
 def test_events_crud_csv_stats(client):
     img = "data:image/jpeg;base64," + base64.b64encode(JPEG).decode()
     e1 = post_event(client, image=img, source="browser")
-    post_event(client, type="STOOP", detail="Cúi 63°", source="kho")
+    post_event(client, type="STOOP", detail="Bend 63°", source="kho")
     assert e1["level"] == "CRITICAL" and e1["has_image"]
 
     page = client.get("/api/events", params={"limit": 1}).json()
@@ -90,7 +90,7 @@ def test_event_clip_and_false_alarm_endpoints(client):
     import cv2
     import numpy as np
 
-    ev = post_event(client, type="FALL", detail="Nằm trên sàn")
+    ev = post_event(client, type="FALL", detail="Lying on floor")
     assert ev["level"] == "CRITICAL" and ev["has_clip"] is False
     assert client.get(f"/api/events/{ev['id']}/clip").status_code == 404
     jpeg = cv2.imencode(".jpg", np.zeros((48, 64, 3), np.uint8))[1].tobytes()
@@ -107,8 +107,8 @@ def test_event_clip_and_false_alarm_endpoints(client):
 
 
 def test_standing_counts_in_stats_not_default_list(client):
-    post_event(client, type="STANDING", detail="Đứng")
-    post_event(client, type="FALL", detail="Ngã")
+    post_event(client, type="STANDING", detail="Standing")
+    post_event(client, type="FALL", detail="Fall")
     page = client.get("/api/events").json()
     assert page["total"] == 1 and page["items"][0]["type"] == "FALL"
     assert client.get("/api/events", params={"type": "STANDING"}).json()["total"] == 1
@@ -171,7 +171,7 @@ def test_quality_warnings_are_per_metric_not_invented_hazards():
     blurry = quality_warnings(
         {"piqe": 50, "blur": 20, "contrast": 60, "noise": 80, "exposure": 70, "overall": 55}, cfg)
     labels = {w["label"] for w in blurry["warnings"]}
-    assert "Ảnh mờ" in labels and blurry["overall_level"] == "WARNING"
+    assert "Blurry image" in labels and blurry["overall_level"] == "WARNING"
     noisy = quality_warnings(
         {"piqe": 50, "blur": 70, "contrast": 60, "noise": 15, "exposure": 70, "overall": 50}, cfg)
     assert any(w["code"] == "NOISE" for w in noisy["warnings"])
@@ -181,7 +181,7 @@ def test_quality_warnings_are_per_metric_not_invented_hazards():
     assert "DARK" in codes and "LOW_Q" in codes and dark["overall_level"] == "RISK"
     glare = quality_warnings(
         {"piqe": 60, "blur": 70, "contrast": 80, "noise": 80, "exposure": 95, "overall": 70}, cfg)
-    assert any(w["label"] == "Ảnh chói sáng" for w in glare["warnings"])
+    assert any(w["label"] == "Glare / overexposed" for w in glare["warnings"])
     # Never invent environmental hazards from IQA.
     for w in blurry["warnings"] + noisy["warnings"] + dark["warnings"] + glare["warnings"]:
         assert w["code"] not in {"FIRE", "DUST", "SMOKE"}

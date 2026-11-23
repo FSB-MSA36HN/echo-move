@@ -1,8 +1,8 @@
-"""Outbound alert notifications (Telegram bot, generic JSON webhook).
-
-Runs on a background thread with a bounded queue: a slow or unreachable endpoint can never
-stall video processing. Disabled channels (no token / URL) are simply skipped.
-"""
+\
+\
+\
+\
+\
 
 from __future__ import annotations
 
@@ -24,11 +24,9 @@ log = logging.getLogger(__name__)
 
 Opener = Callable[[urllib.request.Request, float], Any]
 
-
 def _default_open(req: urllib.request.Request, timeout: float) -> Any:
     with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 (configured URL)
         return resp.read()
-
 
 def _multipart(fields: dict[str, str], file_field: str, filename: str,
                payload: bytes, content_type: str = "image/jpeg") -> tuple[bytes, str]:
@@ -45,22 +43,19 @@ def _multipart(fields: dict[str, str], file_field: str, filename: str,
     parts.append(f"--{boundary}--\r\n".encode())
     return b"".join(parts), f"multipart/form-data; boundary={boundary}"
 
-
 def format_message(event: dict[str, Any]) -> str:
     when = time.strftime("%H:%M:%S %d/%m/%Y", time.localtime(event.get("ts") or event.get("t")))
-    who = f" · người #{event['track_id']}" if event.get("track_id") is not None else ""
-    head = "⏫ LEO THANG — CHƯA AI XỬ LÝ\n" if event.get("escalation") else ""
+    who = f" · person #{event['track_id']}" if event.get("track_id") is not None else ""
+    head = "⏫ ESCALATION — STILL UNACKNOWLEDGED\n" if event.get("escalation") else ""
     return (f"{head}⚠️ ECHO MOVE [{event.get('level')}] {event.get('message')}\n"
             f"Camera: {event.get('source')}{who}\n"
-            f"Chi tiết: {event.get('detail') or '-'}\nThời gian: {when}")
-
+            f"Detail: {event.get('detail') or '-'}\nTime: {when}")
 
 @dataclass
 class _Item:
     event: dict[str, Any]
     jpeg: bytes | None = None
     video: bytes | None = None
-
 
 class Notifier:
     def __init__(self, cfg: Settings, opener: Opener | None = None, timeout: float = 10.0):
@@ -106,7 +101,7 @@ class Notifier:
         return self._enqueue(_Item(event, jpeg))
 
     def send_video(self, event: dict[str, Any], mp4: bytes) -> bool:
-        """Follow-up clip for an event already notified (Telegram only)."""
+        \
         if not self.telegram:
             return False
         return self._enqueue(_Item(event, video=mp4))
@@ -122,7 +117,7 @@ class Notifier:
                 self.deliver(item.event, item.jpeg)
 
     def deliver(self, event: dict[str, Any], jpeg: bytes | None) -> None:
-        """Synchronously send one event on every enabled channel (used by the worker)."""
+        \
         if self.telegram:
             self._try("telegram", lambda: self._telegram(event, jpeg))
         if self.webhook:
@@ -134,7 +129,7 @@ class Notifier:
                 fn()
                 self.sent += 1
                 return
-            except Exception as exc:  # network errors must never propagate
+            except Exception as exc:                                       
                 log.warning("%s notification failed (try %d): %s", name, attempt + 1, exc)
                 time.sleep(0.5 * (attempt + 1))
         self.failed += 1
@@ -160,7 +155,7 @@ class Notifier:
 
     def _telegram_video(self, event: dict[str, Any], mp4: bytes) -> None:
         base = f"https://api.telegram.org/bot{self._cfg.telegram_token}"
-        caption = (f"🎬 Clip sự kiện #{event.get('id')} — {event.get('message')}"
+        caption = (f"🎬 Event clip #{event.get('id')} — {event.get('message')}"
                    f" ({event.get('source')})")
         body, ctype = _multipart({"chat_id": self._chat(event), "caption": caption,
                                   "supports_streaming": "true"},
