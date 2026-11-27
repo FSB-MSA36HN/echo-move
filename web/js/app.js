@@ -1223,7 +1223,7 @@ function bind() {
 
   const bCam = $('bCam');
   if (bCam && !webcamAvailable()) {
-    bCam.title = 'Webcam needs HTTPS or localhost. On HTTP (VPS) use Video or the Cameras panel.';
+    bCam.title = 'Webcam needs HTTPS or localhost. On plain HTTP use Video or the Cameras panel.';
   }
 
   if (bCam) bCam.onclick = async () => {

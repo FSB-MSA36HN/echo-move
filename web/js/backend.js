@@ -3,7 +3,6 @@
 (function () {
   "use strict";
   const C = window.ECHO_CONFIG;
-  const REMOTE_HOST = 'https://test.antokr.com';
   const handlers = {};
   const B = window.EchoBackend = {
     online: false, base: null, health: null, ws: null,
@@ -23,7 +22,6 @@
     if (C.explicit) c.push(C.apiBase);
     if (/^https?:$/.test(location.protocol)) c.push(location.origin);
     c.push('http://localhost:8000');
-    c.push(REMOTE_HOST);
     return [...new Set(c)];
   }
 
@@ -49,7 +47,7 @@
     } else {
       el.className = 'pill off';
       el.textContent = 'Backend offline';
-      el.title = 'Open the UI via https://test.antokr.com or ?server=… then reload';
+      el.title = 'Start the backend (make run) or open with ?server=… then reload';
     }
   }
 
